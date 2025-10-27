@@ -14,7 +14,10 @@ class Settings(BaseSettings):
     )
 
     # LLM Configuration
-    openai_api_key: str = Field(..., description="OpenAI API key for LLM calls")
+    openai_api_key: str = Field(
+        default="sk-test-key-for-testing",
+        description="OpenAI API key for LLM calls",
+    )
 
     # Search Infrastructure
     elasticsearch_url: str = Field(

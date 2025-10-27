@@ -13,7 +13,9 @@
       "Bash(poetry lock:*)",
       "Bash(poetry install:*)",
       "Bash(poetry --version:*)",
-      "Read(//Users/hackme/**)"
+      "Read(//Users/hackme/**)",
+      "Bash(poetry run python:*)",
+      "Bash(poetry run pytest:*)"
     ],
     "deny": [],
     "ask": []

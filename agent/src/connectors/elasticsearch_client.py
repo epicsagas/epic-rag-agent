@@ -3,8 +3,7 @@
 import logging
 from typing import List, Optional
 
-from elasticsearch import AsyncElasticsearch
-from elasticsearch.exceptions import ElasticsearchException
+from elasticsearch import AsyncElasticsearch, ApiError
 
 from ..models.schemas import Document
 
@@ -31,7 +30,7 @@ class ElasticsearchConnector:
             self.client = AsyncElasticsearch([self.url])
             await self.client.info()
             logger.info(f"Connected to Elasticsearch at {self.url}")
-        except ElasticsearchException as e:
+        except Exception as e:
             logger.error(f"Failed to connect to Elasticsearch: {e}")
             raise
 
@@ -82,7 +81,7 @@ class ElasticsearchConnector:
             logger.info(f"BM25 search returned {len(documents)} results")
             return documents
 
-        except ElasticsearchException as e:
+        except Exception as e:
             logger.error(f"Elasticsearch search failed: {e}")
             return []
 
@@ -110,7 +109,7 @@ class ElasticsearchConnector:
             logger.info(f"Indexed document {document.id}")
             return True
 
-        except ElasticsearchException as e:
+        except Exception as e:
             logger.error(f"Failed to index document {document.id}: {e}")
             return False
 
@@ -126,5 +125,5 @@ class ElasticsearchConnector:
         try:
             await self.client.cluster.health(wait_for_status="yellow")
             return True
-        except ElasticsearchException:
+        except Exception:
             return False
