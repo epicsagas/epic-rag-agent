@@ -1,0 +1,68 @@
+services:
+  # Python LangGraph Agent (Phase 1)
+  agent:
+    build:
+      context: ./agent
+      dockerfile: Dockerfile
+    container_name: epic-rag-agent
+    ports:
+      - "8000:8000"
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - ELASTICSEARCH_URL=http://elasticsearch:9200
+      - QDRANT_URL=http://qdrant:6333
+      - LOG_LEVEL=INFO
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+    networks:
+      - epic-rag-network
+    restart: unless-stopped
+
+  # Elasticsearch (BM25 keyword search)
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
+    container_name: epic-rag-elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+    ports:
+      - "9200:9200"
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    networks:
+      - epic-rag-network
+    healthcheck:
+      test:
+        ["CMD-SHELL", "curl -f http://localhost:9200/_cluster/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+    restart: unless-stopped
+
+  # Qdrant (Vector similarity search)
+  qdrant:
+    image: qdrant/qdrant:v1.7.0
+    container_name: epic-rag-qdrant
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant-data:/qdrant/storage
+    networks:
+      - epic-rag-network
+    restart: unless-stopped
+
+volumes:
+  elasticsearch-data:
+    driver: local
+  qdrant-data:
+    driver: local
+
+networks:
+  epic-rag-network:
+    driver: bridge

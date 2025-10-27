@@ -1,0 +1,235 @@
+"""LangGraph RAG workflow with hybrid search orchestration."""
+
+import logging
+from typing import List, TypedDict
+
+from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_openai import ChatOpenAI
+from langgraph.graph import StateGraph, END
+
+from ..connectors import ElasticsearchConnector, QdrantConnector
+from ..models.schemas import Document
+
+logger = logging.getLogger(__name__)
+
+
+class RAGState(TypedDict):
+    """State definition for RAG workflow."""
+
+    query: str
+    bm25_results: List[Document]
+    vector_results: List[Document]
+    merged_results: List[Document]
+    llm_response: str
+    error: str
+
+
+class RAGWorkflow:
+    """LangGraph workflow for RAG with hybrid search."""
+
+    def __init__(
+        self,
+        es_connector: ElasticsearchConnector,
+        qdrant_connector: QdrantConnector,
+        openai_api_key: str,
+        top_k: int = 10,
+        bm25_weight: float = 0.5,
+        vector_weight: float = 0.5,
+    ) -> None:
+        """Initialize RAG workflow.
+
+        Args:
+            es_connector: Elasticsearch connector instance
+            qdrant_connector: Qdrant connector instance
+            openai_api_key: OpenAI API key for LLM calls
+            top_k: Number of results to retrieve from each search
+            bm25_weight: Weight for BM25 scores in hybrid fusion
+            vector_weight: Weight for vector scores in hybrid fusion
+        """
+        self.es_connector = es_connector
+        self.qdrant_connector = qdrant_connector
+        self.llm = ChatOpenAI(
+            model="gpt-4-turbo-preview",
+            temperature=0.7,
+            openai_api_key=openai_api_key,
+        )
+        self.top_k = top_k
+        self.bm25_weight = bm25_weight
+        self.vector_weight = vector_weight
+
+        # Build workflow graph
+        self.graph = self._build_graph()
+
+    def _build_graph(self) -> StateGraph:
+        """Build LangGraph workflow."""
+        workflow = StateGraph(RAGState)
+
+        # Add nodes
+        workflow.add_node("search", self._search_node)
+        workflow.add_node("merge", self._merge_node)
+        workflow.add_node("generate", self._generate_node)
+
+        # Define edges
+        workflow.set_entry_point("search")
+        workflow.add_edge("search", "merge")
+        workflow.add_edge("merge", "generate")
+        workflow.add_edge("generate", END)
+
+        return workflow.compile()
+
+    async def _search_node(self, state: RAGState) -> RAGState:
+        """Perform parallel BM25 and vector search.
+
+        Args:
+            state: Current workflow state
+
+        Returns:
+            Updated state with search results
+        """
+        query = state["query"]
+        logger.info(f"Executing hybrid search for query: {query}")
+
+        try:
+            # Parallel search execution
+            bm25_results = await self.es_connector.search(query, self.top_k)
+            vector_results = await self.qdrant_connector.search(query, self.top_k)
+
+            state["bm25_results"] = bm25_results
+            state["vector_results"] = vector_results
+            logger.info(
+                f"Retrieved {len(bm25_results)} BM25 results, "
+                f"{len(vector_results)} vector results"
+            )
+
+        except Exception as e:
+            logger.error(f"Search node failed: {e}")
+            state["error"] = f"Search failed: {str(e)}"
+
+        return state
+
+    async def _merge_node(self, state: RAGState) -> RAGState:
+        """Merge and re-rank search results using Reciprocal Rank Fusion.
+
+        Args:
+            state: Current workflow state
+
+        Returns:
+            Updated state with merged results
+        """
+        bm25_results = state.get("bm25_results", [])
+        vector_results = state.get("vector_results", [])
+
+        logger.info("Merging search results with Reciprocal Rank Fusion")
+
+        try:
+            # Reciprocal Rank Fusion (RRF)
+            k = 60  # RRF constant
+            scores = {}
+
+            # Score BM25 results
+            for rank, doc in enumerate(bm25_results, 1):
+                doc_id = doc.id
+                rrf_score = self.bm25_weight / (k + rank)
+                scores[doc_id] = scores.get(doc_id, 0) + rrf_score
+
+            # Score vector results
+            for rank, doc in enumerate(vector_results, 1):
+                doc_id = doc.id
+                rrf_score = self.vector_weight / (k + rank)
+                scores[doc_id] = scores.get(doc_id, 0) + rrf_score
+
+            # Create document map
+            doc_map = {doc.id: doc for doc in bm25_results + vector_results}
+
+            # Sort by fused score
+            sorted_ids = sorted(scores.keys(), key=lambda x: scores[x], reverse=True)
+
+            # Create merged results with updated scores
+            merged = []
+            for doc_id in sorted_ids[: self.top_k]:
+                doc = doc_map[doc_id]
+                doc.score = scores[doc_id]
+                merged.append(doc)
+
+            state["merged_results"] = merged
+            logger.info(f"Merged to {len(merged)} unique results")
+
+        except Exception as e:
+            logger.error(f"Merge node failed: {e}")
+            state["error"] = f"Merge failed: {str(e)}"
+
+        return state
+
+    async def _generate_node(self, state: RAGState) -> RAGState:
+        """Generate LLM response using retrieved context.
+
+        Args:
+            state: Current workflow state
+
+        Returns:
+            Updated state with LLM response
+        """
+        query = state["query"]
+        documents = state.get("merged_results", [])
+
+        logger.info(f"Generating LLM response with {len(documents)} context documents")
+
+        try:
+            # Build context from top documents
+            context_parts = []
+            for i, doc in enumerate(documents[:5], 1):  # Use top 5 for context
+                context_parts.append(f"[Document {i}]\n{doc.content}\n")
+
+            context = "\n".join(context_parts)
+
+            # Create prompt messages
+            system_prompt = """You are a helpful AI assistant that answers questions based on the provided context.
+Use the context documents to provide accurate, well-structured answers.
+If the context doesn't contain enough information to answer the question, acknowledge this limitation.
+Cite document numbers [Document N] when referencing specific information."""
+
+            messages = [
+                SystemMessage(content=system_prompt),
+                HumanMessage(
+                    content=f"Context:\n{context}\n\nQuestion: {query}\n\nAnswer:"
+                ),
+            ]
+
+            # Generate response
+            response = await self.llm.ainvoke(messages)
+            state["llm_response"] = response.content
+
+            logger.info("LLM response generated successfully")
+
+        except Exception as e:
+            logger.error(f"Generate node failed: {e}")
+            state["error"] = f"Generation failed: {str(e)}"
+            state["llm_response"] = (
+                "I apologize, but I encountered an error generating a response."
+            )
+
+        return state
+
+    async def run(self, query: str) -> RAGState:
+        """Execute RAG workflow for a query.
+
+        Args:
+            query: User query text
+
+        Returns:
+            Final workflow state with LLM response
+        """
+        initial_state: RAGState = {
+            "query": query,
+            "bm25_results": [],
+            "vector_results": [],
+            "merged_results": [],
+            "llm_response": "",
+            "error": "",
+        }
+
+        logger.info(f"Starting RAG workflow for query: {query}")
+        result = await self.graph.ainvoke(initial_state)
+        logger.info("RAG workflow completed")
+
+        return result

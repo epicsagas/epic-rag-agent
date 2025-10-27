@@ -4,7 +4,16 @@
       "WebFetch(domain:chatgpt.com)",
       "Bash(pip3 install:*)",
       "Bash(python3:*)",
-      "Bash(open:*)"
+      "Bash(open:*)",
+      "mcp__sequential-thinking__sequentialthinking",
+      "Bash(mkdir:*)",
+      "Bash(tree:*)",
+      "Bash(chmod:*)",
+      "Bash(find:*)",
+      "Bash(poetry lock:*)",
+      "Bash(poetry install:*)",
+      "Bash(poetry --version:*)",
+      "Read(//Users/hackme/**)"
     ],
     "deny": [],
     "ask": []
