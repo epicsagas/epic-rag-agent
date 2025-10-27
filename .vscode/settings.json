@@ -1,0 +1,11 @@
+{
+    "dart.flutterSdkPath": "/Users/hackme/.local/share/mise/installs/flutter/3.35.4-stable",
+    "go.goroot": "/Users/hackme/.local/share/mise/installs/go/1.23.12",
+    "debug.javascript.defaultRuntimeExecutable": {
+        "pwa-node": "/Users/hackme/.local/share/mise/shims/node"
+    },
+    "go.alternateTools": {
+        "go": "/Users/hackme/.local/share/mise/shims/go",
+        "gopls": "/Users/hackme/.local/share/mise/shims/gopls"
+    }
+}
