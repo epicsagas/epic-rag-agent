@@ -1,0 +1,56 @@
+[package]
+name = "epic-rag-gateway"
+version = "0.1.0"
+edition = "2021"
+authors = ["Epic RAG Team"]
+description = "High-performance API Gateway for Epic RAG Agent"
+
+[dependencies]
+# Web Framework
+axum = { version = "0.7", features = ["macros"] }
+tokio = { version = "1.35", features = ["full"] }
+tower = { version = "0.4", features = ["util"] }
+tower-http = { version = "0.5", features = ["fs", "trace", "cors", "limit"] }
+
+# Serialization
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+# Authentication
+jsonwebtoken = "9.2"
+
+# HTTP Client
+reqwest = { version = "0.11", features = ["json"] }
+
+# Configuration
+config = "0.14"
+dotenvy = "0.15"
+
+# Logging & Tracing
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+
+# Metrics
+prometheus = "0.13"
+
+# Error Handling
+anyhow = "1.0"
+thiserror = "1.0"
+
+# Rate Limiting
+governor = "0.6"
+
+# Time
+chrono = { version = "0.4", features = ["serde"] }
+
+[dev-dependencies]
+# Testing
+tower = { version = "0.4", features = ["util"] }
+hyper = { version = "1.1", features = ["full"] }
+http-body-util = "0.1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

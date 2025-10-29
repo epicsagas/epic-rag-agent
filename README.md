@@ -11,9 +11,9 @@
 
 This project implements an enterprise-grade RAG system with a phased development approach:
 
-- **Phase 1** (Current): Python LangGraph agent with hybrid search
-- **Phase 2** (Planned): Rust API Gateway with authentication
-- **Phase 3** (Planned): Rust Document Processor
+- **Phase 1** ✅ (Complete): Python LangGraph agent with hybrid search
+- **Phase 2** ✅ (Complete): Rust API Gateway with JWT authentication
+- **Phase 3** (Next): Rust Document Processor
 - **Phase 4** (Planned): gRPC integration and optimization
 
 See [PLAN.md](PLAN.md) for the complete technical architecture and roadmap.
@@ -31,14 +31,35 @@ See [PLAN.md](PLAN.md) for the complete technical architecture and roadmap.
 
 ## 🚀 Quick Start
 
-### Prerequisites
+### 자동 설치 (권장)
 
+```bash
+# 1. 저장소 클론
+git clone <repository-url>
+cd epic-rag-agent
+
+# 2. 자동 설치 스크립트 실행
+./setup.sh
+
+# 3. 서비스 시작
+docker-compose up -d
+
+# 4. 테스트
+./test-gateway.sh
+```
+
+자세한 내용은 [SETUP_GUIDE.md](SETUP_GUIDE.md)를 참조하세요.
+
+### 수동 설치
+
+**Prerequisites:**
 - Python 3.11+
 - Poetry (for dependency management)
+- Rust 1.75+
 - Docker & Docker Compose
 - OpenAI API key
 
-### Installation
+**Installation:**
 
 1. **Clone repository:**
    ```bash
@@ -52,31 +73,34 @@ See [PLAN.md](PLAN.md) for the complete technical architecture and roadmap.
    # Edit .env and add your OPENAI_API_KEY
    ```
 
-3. **Install dependencies:**
+3. **Install Python dependencies:**
    ```bash
-   make install
+   cd agent && poetry install && cd ..
    ```
 
-4. **Start services:**
+4. **Build Rust gateway:**
    ```bash
-   make docker-up
+   cd gateway && cargo build --release && cd ..
    ```
 
-5. **Run agent:**
+5. **Start services:**
    ```bash
-   make run-dev
+   docker-compose up -d
    ```
 
 ### API Usage
 
-**Health check:**
+**1. Get authentication token:**
 ```bash
-make health-check
+TOKEN=$(curl -s -X POST http://localhost:8080/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"testuser","password":"testpass"}' | jq -r '.token')
 ```
 
-**Query endpoint:**
+**2. Query the RAG system:**
 ```bash
-curl -X POST http://localhost:8000/ask \
+curl -X POST http://localhost:8080/ask \
+  -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "query": "What is Retrieval-Augmented Generation?",
@@ -84,8 +108,14 @@ curl -X POST http://localhost:8000/ask \
   }'
 ```
 
-**Interactive docs:**
-Visit http://localhost:8000/docs for Swagger UI
+**3. Health check:**
+```bash
+curl http://localhost:8080/health
+```
+
+**Documentation:**
+- Gateway API: [API_REFERENCE.md](API_REFERENCE.md) (한글)
+- Python Agent: http://localhost:8000/docs (Swagger UI)
 
 ## 🏗️ Architecture
 
@@ -200,7 +230,7 @@ Environment variables (`.env`):
 
 ## 🗺️ Roadmap
 
-### ✅ Phase 1: Python RAG Prototype (Current)
+### ✅ Phase 1: Python RAG Prototype (Completed)
 - [x] LangGraph workflow implementation
 - [x] Elasticsearch + Qdrant integration
 - [x] Hybrid search with RRF
@@ -208,14 +238,17 @@ Environment variables (`.env`):
 - [x] Docker Compose environment
 - [x] Testing suite
 
-### 🔄 Phase 2: Rust API Gateway (Next)
-- [ ] Axum/Actix-web API gateway
-- [ ] JWT authentication
-- [ ] Rate limiting and CORS
-- [ ] Request routing to Python agent
-- [ ] Health check and metrics endpoints
+### ✅ Phase 2: Rust API Gateway (Completed)
+- [x] Axum web framework with Tokio runtime
+- [x] JWT authentication with Bearer tokens
+- [x] Rate limiting (token bucket algorithm)
+- [x] CORS support with configurable origins
+- [x] Request routing to Python agent with connection pooling
+- [x] Health check and metrics endpoints
+- [x] Docker integration with multi-stage build
+- [x] Comprehensive testing suite
 
-### 📅 Phase 3: Rust Document Processor
+### 🔄 Phase 3: Rust Document Processor (Next)
 - [ ] File parsing (PDF, DOCX, TXT)
 - [ ] Chunking strategies
 - [ ] Embedding generation
@@ -247,9 +280,28 @@ This project is licensed under the MIT License - see LICENSE file for details.
 
 ## 📚 Documentation
 
-- [Technical Plan](PLAN.md) - Complete architecture and roadmap
-- [Agent README](agent/README.md) - Phase 1 implementation details
-- [API Documentation](http://localhost:8000/docs) - Interactive API docs (when running)
+### 시작하기
+- **[SETUP_GUIDE.md](SETUP_GUIDE.md)** - 상세 설치 가이드 (한글)
+- **[QUICKSTART.md](QUICKSTART.md)** - 빠른 시작 가이드
+- **[API_REFERENCE.md](API_REFERENCE.md)** - API 레퍼런스 (한글)
+
+### 아키텍처
+- **[PLAN.md](PLAN.md)** - 전체 기술 아키텍처
+- **[IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md)** - 구현 현황
+
+### 구현 상세
+- **[IMPLEMENTATION_SUMMARY.md](IMPLEMENTATION_SUMMARY.md)** - Phase 1 구현
+- **[PHASE2_IMPLEMENTATION.md](PHASE2_IMPLEMENTATION.md)** - Phase 2 구현
+- **[gateway/README.md](gateway/README.md)** - Gateway 문서
+- **[agent/README.md](agent/README.md)** - Agent 문서
+
+### 테스트
+- **[gateway/TEST_REPORT.md](gateway/TEST_REPORT.md)** - 테스트 리포트
+- **[test-gateway.sh](test-gateway.sh)** - 통합 테스트 스크립트
+
+### API 문서
+- **Gateway**: [API_REFERENCE.md](API_REFERENCE.md)
+- **Agent**: http://localhost:8000/docs (실행 시)
 
 ## 🔗 References
 

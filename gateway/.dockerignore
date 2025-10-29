@@ -1,0 +1,11 @@
+target/
+Cargo.lock
+.env
+.env.local
+.git/
+.gitignore
+README.md
+*.log
+*.tmp
+.vscode/
+.idea/
