@@ -1,7 +1,7 @@
 # Multi-stage build for Rust API Gateway
 
 # Build stage
-FROM rust:1.75-slim as builder
+FROM rust:1.75-slim AS builder
 
 WORKDIR /app
 
@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy manifests
-COPY Cargo.toml Cargo.lock ./
+COPY Cargo.toml ./
 
 # Create dummy main to cache dependencies
 RUN mkdir src && \
@@ -20,8 +20,9 @@ RUN mkdir src && \
     echo "pub fn dummy() {}" > src/lib.rs
 
 # Build dependencies (cached layer)
+# This will create Cargo.lock
 RUN cargo build --release && \
-    rm -rf src
+    rm -rf src target/release/deps/epic*
 
 # Copy source code
 COPY src ./src
