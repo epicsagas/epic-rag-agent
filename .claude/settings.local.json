@@ -15,7 +15,10 @@
       "Bash(poetry --version:*)",
       "Read(//Users/hackme/**)",
       "Bash(poetry run python:*)",
-      "Bash(poetry run pytest:*)"
+      "Bash(poetry run pytest:*)",
+      "Bash(docker build:*)",
+      "Bash(docker builder prune:*)",
+      "Bash(docker volume prune:*)"
     ],
     "deny": [],
     "ask": []

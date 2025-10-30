@@ -123,13 +123,13 @@ curl http://localhost:8080/health
 
 ```
 ┌─────────────────────────────────────────────┐
-│              Client / Frontend               │
+│              Client / Frontend              │
 └──────────────────┬──────────────────────────┘
                    │ HTTP/JSON
 ┌──────────────────▼──────────────────────────┐
-│         Python LangGraph Agent               │
+│         Python LangGraph Agent              │
 │  ┌──────────────────────────────────────┐   │
-│  │      RAG Workflow Orchestration       │   │
+│  │      RAG Workflow Orchestration      │   │
 │  └──────────────────────────────────────┘   │
 └─────┬──────────────────────┬────────────────┘
       │                      │
