@@ -22,15 +22,12 @@ pub fn create_router(state: AppState) -> Router {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use axum::body::Body;
-    use axum::http::{Request, StatusCode};
-    use tower::ServiceExt;
 
     #[tokio::test]
     async fn test_health_check_route() {
         // This is a placeholder test structure
         // Full implementation would require mocking the state
-        let app = Router::new().route("/health", get(health_check));
+        let _app = Router::new().route("/health", get(health_check));
 
         // Attempting to call health check without proper state will fail
         // In a real test, you'd inject a mock state

@@ -1,5 +1,5 @@
 use crate::chunker::{Chunker, Tokenizer};
-use crate::models::{ChunkConfig, ProcessorError, Result, TextChunk};
+use crate::models::{ChunkConfig, Result, TextChunk};
 use unicode_segmentation::UnicodeSegmentation;
 
 /// Semantic chunker that preserves sentence and paragraph boundaries

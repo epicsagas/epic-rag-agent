@@ -2,7 +2,7 @@ use crate::models::{Document, ProcessorError, Result, TextChunk};
 use crate::storage::Storage;
 use async_trait::async_trait;
 use elasticsearch::{
-    http::transport::Transport, BulkOperation, BulkParts, Elasticsearch, IndexParts, SearchParts,
+    http::transport::Transport, BulkOperation, BulkParts, Elasticsearch, SearchParts,
 };
 use serde_json::{json, Value};
 
@@ -220,7 +220,7 @@ impl Storage for ElasticsearchStorage {
             if let Some(source) = hit.get("_source") {
                 // Reconstruct TextChunk from search result
                 // Note: This is a simplified version; in production you'd want proper deserialization
-                if let (Some(id), Some(doc_id), Some(content), Some(index), Some(tokens)) = (
+                if let (Some(_id), Some(doc_id), Some(content), Some(index), Some(tokens)) = (
                     source.get("chunk_id").and_then(|v| v.as_str()),
                     source.get("document_id").and_then(|v| v.as_str()),
                     source.get("content").and_then(|v| v.as_str()),
@@ -266,7 +266,9 @@ mod tests {
         );
 
         let storage = ElasticsearchStorage {
-            client: unsafe { std::mem::zeroed() }, // Placeholder for test
+            client: elasticsearch::Elasticsearch::new(
+                elasticsearch::http::transport::Transport::single_node("http://localhost:9200").unwrap()
+            ),
             index_name: "test_index".to_string(),
             bulk_size: 100,
         };

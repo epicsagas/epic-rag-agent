@@ -1,16 +1,14 @@
 use crate::api::schemas::{
-    DeleteResponse, ErrorResponse, HealthResponse, IngestRequest, IngestResponse,
+    DeleteResponse, HealthResponse, IngestRequest, IngestResponse,
     JobStatusResponse, ProcessingProgressResponse,
 };
-use crate::chunker::{Chunker, ChunkerFactory};
+use crate::chunker::ChunkerFactory;
 use crate::embedder::{Embedder, OpenAIEmbedder};
 use crate::models::{ChunkConfig, Document, FileType, JobStatus, ProcessorError, Result};
 use crate::parser::ParserFactory;
 use crate::storage::StorageManager;
 use axum::{
     extract::{Path, State},
-    http::StatusCode,
-    response::{IntoResponse, Response},
     Json,
 };
 use std::sync::Arc;
@@ -153,7 +151,7 @@ async fn parse_document_from_request(
     request: &IngestRequest,
     document_id: &str,
 ) -> Result<Document> {
-    let file_type = FileType::from_filename(&request.filename)
+    let _file_type = FileType::from_filename(&request.filename)
         .ok_or_else(|| ProcessorError::UnsupportedFileType(
             format!("Unsupported file type: {}", request.filename)
         ))?;
@@ -207,6 +205,8 @@ async fn parse_document_from_request(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use axum::response::IntoResponse;
+    use axum::http::StatusCode;
 
     #[test]
     fn test_error_into_response() {

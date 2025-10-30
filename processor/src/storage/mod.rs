@@ -21,7 +21,7 @@ pub trait Storage: Send + Sync {
     async fn store_chunks_with_embeddings(
         &self,
         chunks: Vec<TextChunk>,
-        embeddings: Vec<Vec<f32>>,
+        _embeddings: Vec<Vec<f32>>,
         document: &Document,
     ) -> Result<()> {
         // Default implementation just calls store_chunks
@@ -32,10 +32,10 @@ pub trait Storage: Send + Sync {
     async fn delete_document(&self, document_id: &str) -> Result<()>;
 
     /// Search for chunks by text query
-    async fn search(&self, query: &str, limit: usize) -> Result<Vec<TextChunk>>;
+    async fn search(&self, _query: &str, _limit: usize) -> Result<Vec<TextChunk>>;
 
     /// Search for chunks by vector (for vector stores)
-    async fn vector_search(&self, query_embedding: Vec<f32>, limit: usize) -> Result<Vec<TextChunk>> {
+    async fn vector_search(&self, _query_embedding: Vec<f32>, _limit: usize) -> Result<Vec<TextChunk>> {
         // Default implementation returns empty
         Ok(Vec::new())
     }

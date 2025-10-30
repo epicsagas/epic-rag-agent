@@ -1,17 +1,16 @@
 use crate::models::{Document, ProcessorError, Result, TextChunk};
 use crate::storage::Storage;
 use async_trait::async_trait;
-use qdrant_client::prelude::*;
-use qdrant_client::qdrant::vectors_config::Config;
+use qdrant_client::Qdrant;
 use qdrant_client::qdrant::{
-    CreateCollection, Distance, PointStruct, VectorParams, VectorsConfig,
-    SearchPointsBuilder, WithPayloadSelector,
+    CreateCollectionBuilder, DeletePointsBuilder, Distance, PointStruct, SearchPointsBuilder,
+    UpsertPointsBuilder, VectorParamsBuilder,
 };
 use std::collections::HashMap;
 
 /// Qdrant storage for vector similarity search
 pub struct QdrantStorage {
-    client: QdrantClient,
+    client: Qdrant,
     collection_name: String,
     embedding_dimension: usize,
     batch_size: usize,
@@ -25,7 +24,7 @@ impl QdrantStorage {
         embedding_dimension: usize,
         batch_size: Option<usize>,
     ) -> Result<Self> {
-        let client = QdrantClient::from_url(&url)
+        let client = Qdrant::from_url(&url)
             .build()
             .map_err(|e| ProcessorError::StorageError(format!("Failed to create Qdrant client: {}", e)))?;
 
@@ -58,18 +57,14 @@ impl QdrantStorage {
         if !exists {
             tracing::info!("Creating Qdrant collection: {}", self.collection_name);
 
+            let create_req = CreateCollectionBuilder::new(self.collection_name.clone())
+                .vectors_config(VectorParamsBuilder::new(
+                    self.embedding_dimension as u64,
+                    Distance::Cosine,
+                ));
+
             self.client
-                .create_collection(&CreateCollection {
-                    collection_name: self.collection_name.clone(),
-                    vectors_config: Some(VectorsConfig {
-                        config: Some(Config::Params(VectorParams {
-                            size: self.embedding_dimension as u64,
-                            distance: Distance::Cosine.into(),
-                            ..Default::default()
-                        })),
-                    }),
-                    ..Default::default()
-                })
+                .create_collection(create_req)
                 .await
                 .map_err(|e| ProcessorError::StorageError(format!("Failed to create collection: {}", e)))?;
 
@@ -125,7 +120,7 @@ impl QdrantStorage {
 
 #[async_trait]
 impl Storage for QdrantStorage {
-    async fn store_chunks(&self, chunks: Vec<TextChunk>, document: &Document) -> Result<()> {
+    async fn store_chunks(&self, chunks: Vec<TextChunk>, _document: &Document) -> Result<()> {
         if chunks.is_empty() {
             return Ok(());
         }
@@ -172,7 +167,7 @@ impl Storage for QdrantStorage {
                 .collect();
 
             self.client
-                .upsert_points(&self.collection_name, None, points, None)
+                .upsert_points(UpsertPointsBuilder::new(&self.collection_name, points))
                 .await
                 .map_err(|e| {
                     ProcessorError::StorageError(format!("Failed to upsert points: {}", e))
@@ -192,7 +187,10 @@ impl Storage for QdrantStorage {
         )]);
 
         self.client
-            .delete_points(&self.collection_name, None, &filter.into(), None)
+            .delete_points(
+                DeletePointsBuilder::new(&self.collection_name)
+                    .points(filter)
+            )
             .await
             .map_err(|e| ProcessorError::StorageError(format!("Delete failed: {}", e)))?;
 
@@ -200,7 +198,7 @@ impl Storage for QdrantStorage {
         Ok(())
     }
 
-    async fn search(&self, query: &str, limit: usize) -> Result<Vec<TextChunk>> {
+    async fn search(&self, _query: &str, _limit: usize) -> Result<Vec<TextChunk>> {
         // Note: Vector search requires a query embedding, not raw text
         // This is a placeholder; actual implementation needs query embedding
         tracing::warn!("Qdrant search requires query embedding; method needs refactoring");
@@ -211,9 +209,8 @@ impl Storage for QdrantStorage {
         let search_result = self
             .client
             .search_points(
-                &SearchPointsBuilder::new(&self.collection_name, query_embedding, limit as u64)
-                    .with_payload::<bool>(true)
-                    .build()
+                SearchPointsBuilder::new(&self.collection_name, query_embedding, limit as u64)
+                    .with_payload(true)
             )
             .await
             .map_err(|e| ProcessorError::StorageError(format!("Vector search failed: {}", e)))?;
@@ -281,7 +278,7 @@ mod tests {
         let embedding = vec![0.1, 0.2, 0.3];
 
         let storage = QdrantStorage {
-            client: unsafe { std::mem::zeroed() }, // Placeholder for test
+            client: qdrant_client::Qdrant::from_url("http://localhost:6334").build().unwrap(),
             collection_name: "test_collection".to_string(),
             embedding_dimension: 1536,
             batch_size: 100,
@@ -289,8 +286,19 @@ mod tests {
 
         let point = storage.build_point(&chunk, embedding.clone(), &document);
 
-        assert_eq!(point.id.unwrap().uuid.unwrap(), chunk.id);
-        assert_eq!(point.vectors.unwrap().vectors_options.unwrap(), embedding);
+        match point.id.unwrap().point_id_options {
+            Some(qdrant_client::qdrant::point_id::PointIdOptions::Uuid(ref uuid)) => {
+                assert_eq!(uuid, &chunk.id);
+            },
+            _ => panic!("Unexpected point id format")
+        }
+
+        match point.vectors.unwrap().vectors_options {
+            Some(qdrant_client::qdrant::vectors::VectorsOptions::Vector(ref v)) => {
+                assert_eq!(v.data, embedding);
+            },
+            _ => panic!("Vectors format mismatch")
+        }
         assert!(point.payload.contains_key("chunk_id"));
         assert!(point.payload.contains_key("document_id"));
         assert!(point.payload.contains_key("content"));
