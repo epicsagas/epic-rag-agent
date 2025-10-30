@@ -30,7 +30,7 @@ COPY src ./src
 COPY tests ./tests
 
 # Build application
-RUN touch src/main.rs && \
+RUN touch src/lib.rs src/main.rs && \
     cargo build --release
 
 # Runtime stage
