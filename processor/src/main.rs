@@ -1,9 +1,6 @@
-use axum::{
-    routing::{get, post},
-    Router,
-};
-use epic_rag_processor::{Settings, Result};
+use epic_rag_processor::{Result, Settings};
 use std::net::SocketAddr;
+use std::sync::Arc;
 use tower_http::{
     cors::CorsLayer,
     trace::{DefaultMakeSpan, DefaultOnResponse, TraceLayer},
@@ -25,13 +22,64 @@ async fn main() -> Result<()> {
     // Load configuration
     let settings = Settings::new()?;
 
-    tracing::info!("Starting Epic RAG Document Processor");
+    tracing::info!("Starting Epic RAG Document Processor v{}", env!("CARGO_PKG_VERSION"));
     tracing::info!("Server: {}:{}", settings.server.host, settings.server.port);
 
-    // Build router
-    let app = Router::new()
-        .route("/health", get(health_check))
-        .route("/ingest", post(ingest_placeholder))
+    // Initialize OpenAI embedder
+    tracing::info!("Initializing OpenAI embedder...");
+    let embedder = Arc::new(epic_rag_processor::embedder::OpenAIEmbedder::new(
+        settings.openai.api_key.clone(),
+        Some(settings.openai.embedding_model.clone()),
+        Some(settings.openai.batch_size),
+    )?);
+
+    // Initialize Elasticsearch
+    tracing::info!("Initializing Elasticsearch storage...");
+    let elasticsearch = Arc::new(
+        epic_rag_processor::storage::ElasticsearchStorage::new(
+            settings.elasticsearch.url.clone(),
+            settings.elasticsearch.index_name.clone(),
+            Some(settings.elasticsearch.bulk_size),
+        )
+        .await?,
+    );
+
+    // Initialize Qdrant
+    tracing::info!("Initializing Qdrant storage...");
+    let qdrant = Arc::new(
+        epic_rag_processor::storage::QdrantStorage::new(
+            settings.qdrant.url.clone(),
+            settings.qdrant.collection_name.clone(),
+            settings.qdrant.embedding_dimension,
+            Some(settings.qdrant.batch_size),
+        )
+        .await?,
+    );
+
+    // Create storage manager
+    let storage = Arc::new(epic_rag_processor::storage::StorageManager::new(
+        elasticsearch,
+        qdrant,
+    ));
+
+    // Check storage health
+    tracing::info!("Checking storage health...");
+    let health = storage.health_check().await?;
+    if health.is_healthy() {
+        tracing::info!("✓ All storage backends healthy");
+    } else {
+        tracing::warn!(
+            "⚠ Storage health degraded: ES={}, Qdrant={}",
+            health.elasticsearch_healthy,
+            health.qdrant_healthy
+        );
+    }
+
+    // Create application state
+    let state = epic_rag_processor::api::AppState { storage, embedder };
+
+    // Build router with all routes
+    let app = epic_rag_processor::api::create_router(state)
         .layer(
             TraceLayer::new_for_http()
                 .make_span_with(DefaultMakeSpan::new().level(Level::INFO))
@@ -41,23 +89,34 @@ async fn main() -> Result<()> {
 
     // Create server address
     let addr = SocketAddr::from((
-        settings.server.host.parse::<std::net::IpAddr>().unwrap(),
+        settings
+            .server
+            .host
+            .parse::<std::net::IpAddr>()
+            .map_err(|e| {
+                epic_rag_processor::models::ProcessorError::ConfigurationError(format!(
+                    "Invalid host: {}",
+                    e
+                ))
+            })?,
         settings.server.port,
     ));
 
-    tracing::info!("Listening on {}", addr);
+    tracing::info!("🚀 Server listening on {}", addr);
+    tracing::info!("📝 API Documentation:");
+    tracing::info!("  POST   /ingest           - Ingest new document");
+    tracing::info!("  GET    /ingest/:job_id/status - Get job status");
+    tracing::info!("  DELETE /documents/:id    - Delete document");
+    tracing::info!("  GET    /health           - Health check");
 
     // Start server
-    let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
-    axum::serve(listener, app).await.unwrap();
+    let listener = tokio::net::TcpListener::bind(addr).await.map_err(|e| {
+        epic_rag_processor::models::ProcessorError::IoError(format!("Failed to bind: {}", e))
+    })?;
+
+    axum::serve(listener, app).await.map_err(|e| {
+        epic_rag_processor::models::ProcessorError::IoError(format!("Server error: {}", e))
+    })?;
 
     Ok(())
-}
-
-async fn health_check() -> &'static str {
-    "healthy"
-}
-
-async fn ingest_placeholder() -> &'static str {
-    "Document ingestion endpoint (coming soon)"
 }
