@@ -153,7 +153,10 @@ async fn parse_document_from_request(
     request: &IngestRequest,
     document_id: &str,
 ) -> Result<Document> {
-    let file_type = FileType::from_filename(&request.filename)?;
+    let file_type = FileType::from_filename(&request.filename)
+        .ok_or_else(|| ProcessorError::UnsupportedFileType(
+            format!("Unsupported file type: {}", request.filename)
+        ))?;
 
     // Get file content
     let content_bytes = if let Some(ref base64_content) = request.file_content {
@@ -199,25 +202,6 @@ async fn parse_document_from_request(
     let _ = fs::remove_file(&temp_file_path).await;
 
     Ok(document)
-}
-
-/// Custom error handler for ProcessorError
-impl IntoResponse for ProcessorError {
-    fn into_response(self) -> Response {
-        let (status, error_message) = match self {
-            ProcessorError::InvalidRequest(msg) => (StatusCode::BAD_REQUEST, msg),
-            ProcessorError::UnsupportedFileType(msg) => (StatusCode::BAD_REQUEST, msg),
-            ProcessorError::ParsingError(msg) => (StatusCode::UNPROCESSABLE_ENTITY, msg),
-            ProcessorError::ChunkingError(msg) => (StatusCode::INTERNAL_SERVER_ERROR, msg),
-            ProcessorError::EmbeddingError(msg) => (StatusCode::SERVICE_UNAVAILABLE, msg),
-            ProcessorError::StorageError(msg) => (StatusCode::SERVICE_UNAVAILABLE, msg),
-            ProcessorError::ConfigurationError(msg) => (StatusCode::INTERNAL_SERVER_ERROR, msg),
-            ProcessorError::IoError(msg) => (StatusCode::INTERNAL_SERVER_ERROR, msg),
-        };
-
-        let error_response = ErrorResponse::new(error_message);
-        (status, Json(error_response)).into_response()
-    }
 }
 
 #[cfg(test)]

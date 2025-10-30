@@ -20,8 +20,8 @@ impl TextParser {
         }
 
         // Detect encoding
-        let (encoding, _, _) = Encoding::for_bom(bytes)
-            .unwrap_or((UTF_8, false));
+        let (encoding, _bom_length) = Encoding::for_bom(bytes)
+            .unwrap_or((UTF_8, 0));
 
         let (decoded, _, had_errors) = encoding.decode(bytes);
 

@@ -2,7 +2,7 @@ use crate::models::{Document, ProcessorError, Result, TextChunk};
 use crate::storage::Storage;
 use async_trait::async_trait;
 use elasticsearch::{
-    http::transport::Transport, BulkParts, Elasticsearch, IndexParts, SearchParts,
+    http::transport::Transport, BulkOperation, BulkParts, Elasticsearch, IndexParts, SearchParts,
 };
 use serde_json::{json, Value};
 
@@ -92,14 +92,14 @@ impl ElasticsearchStorage {
             "token_count": chunk.token_count,
             "filename": document.filename,
             "file_type": format!("{:?}", document.file_type),
-            "created_at": chunk.metadata.created_at.to_rfc3339(),
+            "created_at": chrono::Utc::now().to_rfc3339(),
+            "start_char": chunk.metadata.start_char,
+            "end_char": chunk.metadata.end_char,
+            "page_number": chunk.metadata.page_number,
             "metadata": {
                 "title": document.metadata.title,
                 "author": document.metadata.author,
-                "created_at": document.metadata.created_at.map(|dt| dt.to_rfc3339()),
-                "chunk_strategy": format!("{:?}", chunk.metadata.chunking_strategy),
-                "chunk_max_tokens": chunk.metadata.chunk_max_tokens,
-                "chunk_overlap": chunk.metadata.chunk_overlap
+                "created_at": document.metadata.created_at.map(|dt| dt.to_rfc3339())
             }
         })
     }
@@ -114,12 +114,12 @@ impl Storage for ElasticsearchStorage {
 
         // Process in batches
         for batch in chunks.chunks(self.bulk_size) {
-            let mut body: Vec<Value> = Vec::new();
+            let mut body: Vec<BulkOperation<Value>> = Vec::new();
 
             for chunk in batch {
                 // Bulk API requires action/metadata line followed by document
-                body.push(json!({ "index": { "_id": chunk.id.clone() } }));
-                body.push(self.build_chunk_document(chunk, document));
+                let doc = self.build_chunk_document(chunk, document);
+                body.push(BulkOperation::index(doc).id(chunk.id.clone()).into());
             }
 
             let response = self

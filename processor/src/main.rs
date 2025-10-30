@@ -30,7 +30,7 @@ async fn main() -> Result<()> {
     let embedder = Arc::new(epic_rag_processor::embedder::OpenAIEmbedder::new(
         settings.openai.api_key.clone(),
         Some(settings.openai.embedding_model.clone()),
-        Some(settings.openai.batch_size),
+        Some(settings.openai.max_batch_size),
     )?);
 
     // Initialize Elasticsearch
@@ -38,7 +38,7 @@ async fn main() -> Result<()> {
     let elasticsearch = Arc::new(
         epic_rag_processor::storage::ElasticsearchStorage::new(
             settings.elasticsearch.url.clone(),
-            settings.elasticsearch.index_name.clone(),
+            settings.elasticsearch.index.clone(),
             Some(settings.elasticsearch.bulk_size),
         )
         .await?,
@@ -49,9 +49,9 @@ async fn main() -> Result<()> {
     let qdrant = Arc::new(
         epic_rag_processor::storage::QdrantStorage::new(
             settings.qdrant.url.clone(),
-            settings.qdrant.collection_name.clone(),
-            settings.qdrant.embedding_dimension,
-            Some(settings.qdrant.batch_size),
+            settings.qdrant.collection.clone(),
+            settings.qdrant.vector_size,
+            None, // No batch_size in config
         )
         .await?,
     );
@@ -94,7 +94,7 @@ async fn main() -> Result<()> {
             .host
             .parse::<std::net::IpAddr>()
             .map_err(|e| {
-                epic_rag_processor::models::ProcessorError::ConfigurationError(format!(
+                epic_rag_processor::models::ProcessorError::ConfigError(format!(
                     "Invalid host: {}",
                     e
                 ))
@@ -111,11 +111,15 @@ async fn main() -> Result<()> {
 
     // Start server
     let listener = tokio::net::TcpListener::bind(addr).await.map_err(|e| {
-        epic_rag_processor::models::ProcessorError::IoError(format!("Failed to bind: {}", e))
+        epic_rag_processor::models::ProcessorError::IoError(
+            std::io::Error::new(std::io::ErrorKind::AddrInUse, format!("Failed to bind: {}", e))
+        )
     })?;
 
     axum::serve(listener, app).await.map_err(|e| {
-        epic_rag_processor::models::ProcessorError::IoError(format!("Server error: {}", e))
+        epic_rag_processor::models::ProcessorError::IoError(
+            std::io::Error::new(std::io::ErrorKind::Other, format!("Server error: {}", e))
+        )
     })?;
 
     Ok(())

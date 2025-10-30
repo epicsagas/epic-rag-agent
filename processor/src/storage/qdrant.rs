@@ -4,7 +4,8 @@ use async_trait::async_trait;
 use qdrant_client::prelude::*;
 use qdrant_client::qdrant::vectors_config::Config;
 use qdrant_client::qdrant::{
-    CreateCollection, Distance, PointStruct, SearchPoints, VectorParams, VectorsConfig,
+    CreateCollection, Distance, PointStruct, VectorParams, VectorsConfig,
+    SearchPointsBuilder, WithPayloadSelector,
 };
 use std::collections::HashMap;
 
@@ -98,8 +99,13 @@ impl QdrantStorage {
         );
         payload.insert(
             "created_at".to_string(),
-            chunk.metadata.created_at.to_rfc3339().into(),
+            chrono::Utc::now().to_rfc3339().into(),
         );
+        payload.insert("start_char".to_string(), (chunk.metadata.start_char as i64).into());
+        payload.insert("end_char".to_string(), (chunk.metadata.end_char as i64).into());
+        if let Some(page) = chunk.metadata.page_number {
+            payload.insert("page_number".to_string(), (page as i64).into());
+        }
 
         // Add metadata
         if let Some(title) = &document.metadata.title {
@@ -166,7 +172,7 @@ impl Storage for QdrantStorage {
                 .collect();
 
             self.client
-                .upsert_points_blocking(&self.collection_name, points, None)
+                .upsert_points(&self.collection_name, None, points, None)
                 .await
                 .map_err(|e| {
                     ProcessorError::StorageError(format!("Failed to upsert points: {}", e))
@@ -186,11 +192,7 @@ impl Storage for QdrantStorage {
         )]);
 
         self.client
-            .delete_points(
-                &self.collection_name,
-                &filter.into(),
-                None,
-            )
+            .delete_points(&self.collection_name, None, &filter.into(), None)
             .await
             .map_err(|e| ProcessorError::StorageError(format!("Delete failed: {}", e)))?;
 
@@ -208,48 +210,46 @@ impl Storage for QdrantStorage {
     async fn vector_search(&self, query_embedding: Vec<f32>, limit: usize) -> Result<Vec<TextChunk>> {
         let search_result = self
             .client
-            .search_points(&SearchPoints {
-                collection_name: self.collection_name.clone(),
-                vector: query_embedding,
-                limit: limit as u64,
-                with_payload: Some(true.into()),
-                ..Default::default()
-            })
+            .search_points(
+                &SearchPointsBuilder::new(&self.collection_name, query_embedding, limit as u64)
+                    .with_payload::<bool>(true)
+                    .build()
+            )
             .await
             .map_err(|e| ProcessorError::StorageError(format!("Vector search failed: {}", e)))?;
 
         let mut chunks = Vec::new();
         for scored_point in search_result.result {
-            if let Some(payload) = scored_point.payload {
-                // Extract chunk data from payload
-                let chunk_id = payload
-                    .get("chunk_id")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or_default()
-                    .to_string();
-                let document_id = payload
-                    .get("document_id")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or_default()
-                    .to_string();
-                let content = payload
-                    .get("content")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or_default()
-                    .to_string();
-                let chunk_index = payload
-                    .get("chunk_index")
-                    .and_then(|v| v.as_integer())
-                    .unwrap_or(0) as usize;
-                let token_count = payload
-                    .get("token_count")
-                    .and_then(|v| v.as_integer())
-                    .unwrap_or(0) as usize;
+            let payload = scored_point.payload;
 
-                let mut chunk = TextChunk::new(document_id, content, chunk_index, token_count);
-                chunk.id = chunk_id;
-                chunks.push(chunk);
-            }
+            // Extract chunk data from payload
+            let chunk_id = payload
+                .get("chunk_id")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string())
+                .unwrap_or_default();
+            let document_id = payload
+                .get("document_id")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string())
+                .unwrap_or_default();
+            let content = payload
+                .get("content")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string())
+                .unwrap_or_default();
+            let chunk_index = payload
+                .get("chunk_index")
+                .and_then(|v| v.as_integer())
+                .unwrap_or(0) as usize;
+            let token_count = payload
+                .get("token_count")
+                .and_then(|v| v.as_integer())
+                .unwrap_or(0) as usize;
+
+            let mut chunk = TextChunk::new(document_id, content, chunk_index, token_count);
+            chunk.id = chunk_id;
+            chunks.push(chunk);
         }
 
         Ok(chunks)

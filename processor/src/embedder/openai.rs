@@ -34,7 +34,7 @@ impl OpenAIEmbedder {
     /// Create new OpenAI embedder
     pub fn new(api_key: String, model: Option<String>, batch_size: Option<usize>) -> Result<Self> {
         if api_key.is_empty() {
-            return Err(ProcessorError::ConfigurationError(
+            return Err(ProcessorError::ConfigError(
                 "OpenAI API key is required".to_string(),
             ));
         }

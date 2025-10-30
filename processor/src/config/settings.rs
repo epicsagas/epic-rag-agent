@@ -20,6 +20,7 @@ pub struct ServerConfig {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub struct OpenAIConfig {
     pub api_key: String,
     pub embedding_model: String,
@@ -108,7 +109,9 @@ impl Settings {
             .set_default("processing.job_timeout_seconds", 300)?
             .set_default("processing.temp_upload_dir", "/tmp/processor_uploads")?
             // Add environment variables with PROCESSOR_ prefix
-            .add_source(Environment::with_prefix("PROCESSOR").separator("_"))
+            // Use __ (double underscore) as separator for nested config
+            // e.g., PROCESSOR_OPENAI__API_KEY -> openai.api_key
+            .add_source(Environment::with_prefix("PROCESSOR").separator("__"))
             .build()
             .map_err(|e| ProcessorError::ConfigError(e.to_string()))?;
 

@@ -23,6 +23,7 @@ cd epic-rag-agent
 ✅ 환경 변수 설정 (.env 파일 생성)
 ✅ Python 의존성 설치
 ✅ Rust Gateway 빌드
+✅ Rust Processor 빌드
 ✅ 데이터 디렉토리 생성
 ✅ (선택) Docker 이미지 빌드
 ✅ (선택) 테스트 실행
@@ -41,7 +42,8 @@ docker-compose logs -f
 
 ```bash
 # 헬스 체크
-curl http://localhost:8080/health
+curl http://localhost:8080/health  # Gateway
+curl http://localhost:8081/health  # Processor
 
 # 통합 테스트 실행
 ./test-gateway.sh
@@ -80,10 +82,13 @@ sudo apt-get install python3.11 python3-pip
 curl -sSL https://install.python-poetry.org | python3 -
 ```
 
-**Rust**
+**Rust 1.83+**
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 source $HOME/.cargo/env
+
+# Rust 버전 확인 (1.83 이상 필요)
+rustc --version
 ```
 
 ### 2. 환경 변수 설정
@@ -136,13 +141,27 @@ cargo build --release
 cd ..
 ```
 
-### 5. 데이터 디렉토리 생성
+### 5. Rust Processor 빌드
+
+```bash
+cd processor
+
+# 의존성 체크
+cargo check
+
+# Release 빌드 (최적화)
+cargo build --release
+
+cd ..
+```
+
+### 6. 데이터 디렉토리 생성
 
 ```bash
 mkdir -p data/elasticsearch data/qdrant
 ```
 
-### 6. Docker 이미지 빌드
+### 7. Docker 이미지 빌드
 
 ```bash
 # Gateway 이미지
@@ -150,9 +169,12 @@ docker build -t epic-rag-gateway:latest gateway/
 
 # Agent 이미지
 docker build -t epic-rag-agent:latest agent/
+
+# Processor 이미지
+docker build -t epic-rag-processor:latest processor/
 ```
 
-### 7. 서비스 시작
+### 8. 서비스 시작
 
 ```bash
 # 모든 서비스 시작
@@ -177,6 +199,12 @@ poetry run pytest tests/ -v
 **Rust Gateway**
 ```bash
 cd gateway
+cargo test
+```
+
+**Rust Processor**
+```bash
+cd processor
 cargo test
 ```
 
@@ -233,6 +261,18 @@ cargo watch -x run
 cargo run
 ```
 
+### Rust Processor (개발 모드)
+
+```bash
+cd processor
+
+# Cargo watch로 자동 재빌드
+cargo watch -x run
+
+# 또는 일반 실행
+cargo run
+```
+
 ---
 
 ## 🐳 Docker 관리
@@ -251,6 +291,7 @@ docker-compose restart
 
 # 특정 서비스만 재시작
 docker-compose restart gateway
+docker-compose restart processor
 ```
 
 ### 로그 확인
@@ -262,6 +303,7 @@ docker-compose logs -f
 # 특정 서비스 로그
 docker-compose logs -f gateway
 docker-compose logs -f agent
+docker-compose logs -f processor
 
 # 마지막 100줄
 docker-compose logs --tail=100
@@ -301,7 +343,7 @@ rm -rf data/elasticsearch/* data/qdrant/*
 - **Disk**: 10GB+ 여유 공간
 - **Docker**: 20.10+
 - **Python**: 3.11+
-- **Rust**: 1.75+
+- **Rust**: 1.83+ (Processor requires Cargo.lock v4 support)
 
 ### 권장 사양
 
@@ -318,6 +360,7 @@ rm -rf data/elasticsearch/* data/qdrant/*
 ```bash
 # 포트 사용 확인
 lsof -i :8080  # Gateway
+lsof -i :8081  # Processor
 lsof -i :8000  # Python Agent
 lsof -i :9200  # Elasticsearch
 lsof -i :6333  # Qdrant
@@ -405,6 +448,30 @@ cargo build
 | `HYBRID_SEARCH_WEIGHT_BM25` | BM25 가중치 | `0.5` |
 | `HYBRID_SEARCH_WEIGHT_VECTOR` | Vector 가중치 | `0.5` |
 
+### Processor 환경 변수
+
+| 변수 | 설명 | 기본값 |
+|------|------|--------|
+| `PROCESSOR_SERVER_HOST` | Processor 호스트 | `0.0.0.0` |
+| `PROCESSOR_SERVER_PORT` | Processor 포트 | `8081` |
+| `PROCESSOR_OPENAI_API_KEY` | OpenAI API 키 | (필수) |
+| `PROCESSOR_OPENAI_EMBEDDING_MODEL` | Embedding 모델 | `text-embedding-3-small` |
+| `PROCESSOR_OPENAI_MAX_BATCH_SIZE` | 배치 크기 | `100` |
+| `PROCESSOR_OPENAI_TIMEOUT_SECONDS` | 타임아웃 | `30` |
+| `PROCESSOR_ELASTICSEARCH_URL` | ES URL | `http://elasticsearch:9200` |
+| `PROCESSOR_ELASTICSEARCH_INDEX` | ES 인덱스 | `epic_rag_chunks` |
+| `PROCESSOR_ELASTICSEARCH_BULK_SIZE` | 벌크 크기 | `100` |
+| `PROCESSOR_QDRANT_URL` | Qdrant URL | `http://qdrant:6333` |
+| `PROCESSOR_QDRANT_COLLECTION` | Qdrant 컬렉션 | `epic_rag_vectors` |
+| `PROCESSOR_QDRANT_VECTOR_SIZE` | 벡터 크기 | `1536` |
+| `PROCESSOR_CHUNKING_DEFAULT_STRATEGY` | 청킹 전략 | `semantic` |
+| `PROCESSOR_CHUNKING_DEFAULT_MAX_TOKENS` | 최대 토큰 수 | `512` |
+| `PROCESSOR_CHUNKING_DEFAULT_OVERLAP` | 청크 오버랩 | `50` |
+| `PROCESSOR_CHUNKING_PRESERVE_SENTENCES` | 문장 보존 | `true` |
+| `PROCESSOR_PROCESSING_MAX_CONCURRENT_JOBS` | 최대 동시 작업 | `10` |
+| `PROCESSOR_PROCESSING_JOB_TIMEOUT_SECONDS` | 작업 타임아웃 | `300` |
+| `PROCESSOR_PROCESSING_TEMP_UPLOAD_DIR` | 임시 디렉토리 | `/tmp/processor_uploads` |
+
 ---
 
 ## 🎯 다음 단계
@@ -415,7 +482,8 @@ cargo build
 2. **빠른 시작**: `QUICKSTART.md`
 3. **아키텍처 이해**: `PLAN.md`
 4. **테스트 실행**: `./test-gateway.sh`
-5. **개발 시작**: Phase 3 구현 or 커스터마이징
+5. **배포 가이드**: `DEPLOYMENT.md` (Phase 3)
+6. **개발 시작**: 커스터마이징 및 확장
 
 ---
 
@@ -424,16 +492,20 @@ cargo build
 - **프로젝트 README**: `README.md`
 - **API 레퍼런스**: `API_REFERENCE.md`
 - **Gateway 문서**: `gateway/README.md`
+- **Processor 문서**: `processor/README.md`
 - **Phase 1 구현**: `IMPLEMENTATION_SUMMARY.md`
 - **Phase 2 구현**: `PHASE2_IMPLEMENTATION.md`
-- **테스트 리포트**: `gateway/TEST_REPORT.md`
+- **Phase 3 배포**: `DEPLOYMENT.md`
+- **테스트 리포트**: `gateway/TEST_REPORT.md`, `processor/TEST_REPORT.md`
 
 ---
 
 ## 🆘 도움이 필요하신가요?
 
 1. **로그 확인**: `docker-compose logs -f`
-2. **헬스 체크**: `curl http://localhost:8080/health`
+2. **헬스 체크**:
+   - Gateway: `curl http://localhost:8080/health`
+   - Processor: `curl http://localhost:8081/health`
 3. **이슈 보고**: GitHub Issues
 4. **문서 검색**: 프로젝트 문서들
 

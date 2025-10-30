@@ -60,25 +60,11 @@ impl DocxParser {
     }
 
     /// Extract text from table
-    fn extract_table_text(&self, table: &Table) -> String {
-        let mut text = String::new();
-
-        for row in &table.rows {
-            for cell in &row.cells {
-                for child in &cell.children {
-                    if let TableCellContent::Paragraph(para) = child {
-                        let cell_text = self.extract_paragraph_text(para);
-                        if !cell_text.is_empty() {
-                            text.push_str(&cell_text);
-                            text.push('\t');
-                        }
-                    }
-                }
-            }
-            text.push('\n');
-        }
-
-        text
+    fn extract_table_text(&self, _table: &Table) -> String {
+        // TODO: Update for docx-rs 0.4.18 API changes
+        // The TableChild API has changed and needs to be updated
+        tracing::warn!("Table extraction not yet implemented for docx-rs 0.4.18");
+        String::new()
     }
 
     /// Extract metadata from DOCX

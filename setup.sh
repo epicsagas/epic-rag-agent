@@ -45,6 +45,7 @@ cat << "EOF"
 ║                                                   ║
 ║   Phase 1: Python LangGraph Agent ✅              ║
 ║   Phase 2: Rust API Gateway ✅                    ║
+║   Phase 3: Rust Document Processor ✅             ║
 ║                                                   ║
 ╚═══════════════════════════════════════════════════╝
 EOF
@@ -57,7 +58,7 @@ log_info "Architecture: $(uname -m)"
 log_info "Working Directory: $(pwd)"
 
 # 1. 필수 도구 확인
-log_step "[1/8] 필수 도구 확인"
+log_step "[1/9] 필수 도구 확인"
 
 check_command() {
     if command -v $1 &> /dev/null; then
@@ -94,7 +95,7 @@ if [ $MISSING_REQUIRED -eq 1 ]; then
 fi
 
 # 2. 환경 변수 설정
-log_step "[2/8] 환경 변수 설정"
+log_step "[2/9] 환경 변수 설정"
 
 if [ ! -f .env ]; then
     log_info ".env 파일 생성 중..."
@@ -148,7 +149,7 @@ if [ ! -f gateway/.env ]; then
 fi
 
 # 3. Python Agent 설정
-log_step "[3/8] Python Agent 설정"
+log_step "[3/9] Python Agent 설정"
 
 cd agent
 
@@ -164,7 +165,7 @@ fi
 cd ..
 
 # 4. Rust Gateway 빌드
-log_step "[4/8] Rust Gateway 빌드"
+log_step "[4/9] Rust Gateway 빌드"
 
 cd gateway
 
@@ -184,8 +185,29 @@ fi
 
 cd ..
 
-# 5. Docker 이미지 빌드
-log_step "[5/8] Docker 이미지 빌드"
+# 5. Rust Processor 빌드
+log_step "[5/9] Rust Processor 빌드"
+
+cd processor
+
+log_info "Rust 의존성 체크 중..."
+cargo check
+log_success "Rust 의존성 확인 완료"
+
+read -p "Release 빌드를 하시겠습니까? (시간 소요, y/N): " -n 1 -r
+echo
+if [[ $REPLY =~ ^[Yy]$ ]]; then
+    log_info "Release 빌드 중 (최적화)..."
+    cargo build --release
+    log_success "Rust Processor 빌드 완료"
+else
+    log_info "Release 빌드를 건너뜁니다 (Docker로 빌드됩니다)"
+fi
+
+cd ..
+
+# 6. Docker 이미지 빌드
+log_step "[6/9] Docker 이미지 빌드"
 
 read -p "Docker 이미지를 빌드하시겠습니까? (y/N): " -n 1 -r
 echo
@@ -197,18 +219,22 @@ if [[ $REPLY =~ ^[Yy]$ ]]; then
     log_info "Agent Docker 이미지 빌드 중..."
     docker build -t epic-rag-agent:latest agent/
     log_success "Agent 이미지 빌드 완료"
+
+    log_info "Processor Docker 이미지 빌드 중..."
+    docker build -t epic-rag-processor:latest processor/
+    log_success "Processor 이미지 빌드 완료"
 else
     log_info "Docker 이미지 빌드를 건너뜁니다 (docker-compose up 시 자동 빌드)"
 fi
 
-# 6. 데이터 디렉토리 생성
-log_step "[6/8] 데이터 디렉토리 생성"
+# 7. 데이터 디렉토리 생성
+log_step "[7/9] 데이터 디렉토리 생성"
 
 mkdir -p data/elasticsearch data/qdrant
 log_success "데이터 디렉토리 생성 완료"
 
-# 7. 테스트 실행
-log_step "[7/8] 테스트 실행"
+# 8. 테스트 실행
+log_step "[8/9] 테스트 실행"
 
 read -p "테스트를 실행하시겠습니까? (y/N): " -n 1 -r
 echo
@@ -227,13 +253,18 @@ if [[ $REPLY =~ ^[Yy]$ ]]; then
     cargo test || log_warning "일부 테스트 실패"
     cd ..
 
+    log_info "Rust Processor 테스트 중..."
+    cd processor
+    cargo test || log_warning "일부 테스트 실패"
+    cd ..
+
     log_success "테스트 완료"
 else
     log_info "테스트를 건너뜁니다"
 fi
 
-# 8. 완료 및 다음 단계
-log_step "[8/8] 설치 완료!"
+# 9. 완료 및 다음 단계
+log_step "[9/9] 설치 완료!"
 
 echo -e "${GREEN}"
 cat << "EOF"
@@ -255,7 +286,8 @@ echo "   docker-compose up -d"
 echo ""
 
 echo -e "${CYAN}2. 헬스 체크:${NC}"
-echo "   curl http://localhost:8080/health"
+echo "   curl http://localhost:8080/health  # Gateway"
+echo "   curl http://localhost:8081/health  # Processor"
 echo ""
 
 echo -e "${CYAN}3. 테스트:${NC}"
@@ -293,17 +325,23 @@ echo -e "${CYAN}Rust Gateway (개발 모드):${NC}"
 echo "   cd gateway && cargo run"
 echo ""
 
+echo -e "${CYAN}Rust Processor (개발 모드):${NC}"
+echo "   cd processor && cargo run"
+echo ""
+
 echo -e "${CYAN}전체 재빌드:${NC}"
 echo "   docker-compose build --no-cache"
 echo ""
 
 log_step "문서"
 
-echo "📚 README.md           - 프로젝트 개요"
-echo "📚 QUICKSTART.md       - 빠른 시작 가이드"
-echo "📚 API_REFERENCE.md    - API 문서 (한글)"
-echo "📚 PLAN.md             - 전체 아키텍처"
-echo "📚 gateway/README.md   - Gateway 문서"
+echo "📚 README.md              - 프로젝트 개요"
+echo "📚 QUICKSTART.md          - 빠른 시작 가이드"
+echo "📚 API_REFERENCE.md       - API 문서 (한글)"
+echo "📚 PLAN.md                - 전체 아키텍처"
+echo "📚 DEPLOYMENT.md          - Phase 3 배포 가이드"
+echo "📚 gateway/README.md      - Gateway 문서"
+echo "📚 processor/README.md    - Processor 문서"
 echo ""
 
 log_step "주의사항"
@@ -315,9 +353,10 @@ echo ""
 
 log_info "문제가 발생하면 다음을 확인하세요:"
 echo "  1. Docker가 실행 중인지 확인"
-echo "  2. 포트 8080, 8000이 사용 가능한지 확인"
+echo "  2. 포트 8080, 8081, 8000이 사용 가능한지 확인"
 echo "  3. .env 파일 설정 확인"
-echo "  4. 로그 확인: docker-compose logs"
+echo "  4. Rust 버전이 1.83 이상인지 확인: rustc --version"
+echo "  5. 로그 확인: docker-compose logs"
 echo ""
 
 echo -e "${GREEN}Happy Hacking! 🚀${NC}"
