@@ -54,6 +54,10 @@ services:
       - discovery.type=single-node
       - xpack.security.enabled=false
       - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+      - cluster.routing.allocation.disk.threshold_enabled=true
+      - cluster.routing.allocation.disk.watermark.low=95%
+      - cluster.routing.allocation.disk.watermark.high=98%
+      - cluster.routing.allocation.disk.watermark.flood_stage=99%
     ports:
       - "9222:9200"
     volumes:
@@ -62,7 +66,7 @@ services:
       - epic-rag-network
     healthcheck:
       test:
-        ["CMD-SHELL", "curl -f http://localhost:9222/_cluster/health || exit 1"]
+        ["CMD-SHELL", "curl -f http://localhost:9200/_cluster/health || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 5

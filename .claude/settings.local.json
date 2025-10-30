@@ -19,7 +19,8 @@
       "Bash(docker build:*)",
       "Bash(docker builder prune:*)",
       "Bash(docker volume prune:*)",
-      "Bash(cargo build:*)"
+      "Bash(cargo build:*)",
+      "Bash(docker logs:*)"
     ],
     "deny": [],
     "ask": []
