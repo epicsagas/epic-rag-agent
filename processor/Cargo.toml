@@ -1,0 +1,74 @@
+[package]
+name = "epic-rag-processor"
+version = "0.1.0"
+edition = "2021"
+authors = ["Epic RAG Team"]
+description = "High-performance document processor for Epic RAG Agent"
+
+[[bin]]
+name = "processor"
+path = "src/main.rs"
+
+[lib]
+name = "epic_rag_processor"
+path = "src/lib.rs"
+
+[dependencies]
+# Web Framework
+axum = { version = "0.7", features = ["macros", "multipart"] }
+tokio = { version = "1.35", features = ["full"] }
+tower = { version = "0.4", features = ["util"] }
+tower-http = { version = "0.5", features = ["fs", "trace", "cors", "limit"] }
+
+# Serialization
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+# File Parsing
+lopdf = "0.32"
+pdf-extract = "0.7"
+docx-rs = "0.4"
+encoding_rs = "0.8"
+
+# Text Processing
+tiktoken-rs = "0.5"
+unicode-segmentation = "1.10"
+
+# HTTP Client & Embeddings
+reqwest = { version = "0.11", features = ["json", "multipart"] }
+async-trait = "0.1"
+
+# Storage
+elasticsearch = "8.5.0-alpha.1"
+qdrant-client = "1.7"
+
+# Configuration
+config = "0.14"
+dotenvy = "0.15"
+
+# Logging & Tracing
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+
+# Error Handling
+anyhow = "1.0"
+thiserror = "1.0"
+
+# Utilities
+uuid = { version = "1.6", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+base64 = "0.21"
+futures = "0.3"
+
+[dev-dependencies]
+tower = { version = "0.4", features = ["util"] }
+hyper = { version = "1.1", features = ["full"] }
+http-body-util = "0.1"
+mockito = "1.2"
+testcontainers = "0.15"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
