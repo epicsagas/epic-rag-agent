@@ -66,6 +66,7 @@ hyper = { version = "1.1", features = ["full"] }
 http-body-util = "0.1"
 mockito = "1.2"
 testcontainers = "0.15"
+tempfile = "3.8"
 
 [profile.release]
 opt-level = 3

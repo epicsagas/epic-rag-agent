@@ -1,11 +1,18 @@
 // File parsing module
-// TODO: Implement parsers for PDF, DOCX, TXT, MD
 
+pub mod docx;
 pub mod factory;
+pub mod pdf;
+pub mod text;
 
 use crate::models::{Document, Result};
 use async_trait::async_trait;
 use std::path::Path;
+
+pub use docx::DocxParser;
+pub use factory::ParserFactory;
+pub use pdf::PdfParser;
+pub use text::TextParser;
 
 #[async_trait]
 pub trait FileParser: Send + Sync {
