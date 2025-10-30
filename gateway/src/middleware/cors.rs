@@ -1,5 +1,5 @@
-use tower_http::cors::{Any, CorsLayer};
-use axum::http::Method;
+use tower_http::cors::CorsLayer;
+use axum::http::{Method, HeaderName};
 
 pub fn configure_cors(allowed_origins: Vec<String>) -> CorsLayer {
     let origins: Vec<_> = allowed_origins
@@ -16,6 +16,10 @@ pub fn configure_cors(allowed_origins: Vec<String>) -> CorsLayer {
             Method::DELETE,
             Method::OPTIONS,
         ])
-        .allow_headers(Any)
+        .allow_headers([
+            HeaderName::from_static("content-type"),
+            HeaderName::from_static("authorization"),
+            HeaderName::from_static("accept"),
+        ])
         .allow_credentials(true)
 }
