@@ -32,6 +32,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 
 # Metrics
 prometheus = "0.13"
+axum-prometheus = "0.6"
 
 # Error Handling
 anyhow = "1.0"
