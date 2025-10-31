@@ -60,6 +60,15 @@ impl FileType {
         let ext = filename.rsplit('.').next()?;
         Self::from_extension(ext)
     }
+
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Pdf => "pdf",
+            Self::Docx => "docx",
+            Self::Text => "text",
+            Self::Markdown => "markdown",
+        }
+    }
 }
 
 /// Text chunk with metadata

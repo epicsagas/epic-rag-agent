@@ -1,3 +1,7 @@
+use crate::metrics::{
+    MetricsTimer, STORAGE_ERRORS_TOTAL, STORAGE_OPERATIONS_TOTAL,
+    STORAGE_OPERATION_DURATION_SECONDS,
+};
 use crate::models::{Document, ProcessorError, Result, TextChunk};
 use crate::storage::{ElasticsearchStorage, QdrantStorage, Storage};
 use std::sync::Arc;
@@ -40,29 +44,59 @@ impl StorageManager {
         }
 
         // Store to Elasticsearch (BM25 text search)
+        let es_timer = MetricsTimer::new();
+        STORAGE_OPERATIONS_TOTAL
+            .with_label_values(&["elasticsearch", "store"])
+            .inc();
+
         let es_result = self
             .elasticsearch
             .store_chunks(chunks.clone(), document)
             .await;
 
-        if let Err(e) = es_result {
-            tracing::error!("Failed to store to Elasticsearch: {}", e);
-            return Err(e);
+        match es_result {
+            Ok(_) => {
+                STORAGE_OPERATION_DURATION_SECONDS
+                    .with_label_values(&["elasticsearch", "store"])
+                    .observe(es_timer.observe_duration());
+            }
+            Err(e) => {
+                STORAGE_ERRORS_TOTAL
+                    .with_label_values(&["elasticsearch", "store", "storage_error"])
+                    .inc();
+                tracing::error!("Failed to store to Elasticsearch: {}", e);
+                return Err(e);
+            }
         }
 
         // Store to Qdrant (vector similarity search)
+        let qdrant_timer = MetricsTimer::new();
+        STORAGE_OPERATIONS_TOTAL
+            .with_label_values(&["qdrant", "store"])
+            .inc();
+
         let qdrant_result = self
             .qdrant
             .store_chunks_with_embeddings(chunks.clone(), embeddings, document)
             .await;
 
-        if let Err(e) = qdrant_result {
-            tracing::error!("Failed to store to Qdrant: {}", e);
-            // Rollback ES if Qdrant fails
-            if let Err(rollback_err) = self.elasticsearch.delete_document(&document.id).await {
-                tracing::error!("Failed to rollback Elasticsearch: {}", rollback_err);
+        match qdrant_result {
+            Ok(_) => {
+                STORAGE_OPERATION_DURATION_SECONDS
+                    .with_label_values(&["qdrant", "store"])
+                    .observe(qdrant_timer.observe_duration());
             }
-            return Err(e);
+            Err(e) => {
+                STORAGE_ERRORS_TOTAL
+                    .with_label_values(&["qdrant", "store", "storage_error"])
+                    .inc();
+                tracing::error!("Failed to store to Qdrant: {}", e);
+                // Rollback ES if Qdrant fails
+                if let Err(rollback_err) = self.elasticsearch.delete_document(&document.id).await {
+                    tracing::error!("Failed to rollback Elasticsearch: {}", rollback_err);
+                }
+                return Err(e);
+            }
         }
 
         tracing::info!(
@@ -79,15 +113,45 @@ impl StorageManager {
         let mut errors = Vec::new();
 
         // Delete from Elasticsearch
-        if let Err(e) = self.elasticsearch.delete_document(document_id).await {
-            tracing::error!("Failed to delete from Elasticsearch: {}", e);
-            errors.push(format!("ES: {}", e));
+        let es_timer = MetricsTimer::new();
+        STORAGE_OPERATIONS_TOTAL
+            .with_label_values(&["elasticsearch", "delete"])
+            .inc();
+
+        match self.elasticsearch.delete_document(document_id).await {
+            Ok(_) => {
+                STORAGE_OPERATION_DURATION_SECONDS
+                    .with_label_values(&["elasticsearch", "delete"])
+                    .observe(es_timer.observe_duration());
+            }
+            Err(e) => {
+                STORAGE_ERRORS_TOTAL
+                    .with_label_values(&["elasticsearch", "delete", "storage_error"])
+                    .inc();
+                tracing::error!("Failed to delete from Elasticsearch: {}", e);
+                errors.push(format!("ES: {}", e));
+            }
         }
 
         // Delete from Qdrant
-        if let Err(e) = self.qdrant.delete_document(document_id).await {
-            tracing::error!("Failed to delete from Qdrant: {}", e);
-            errors.push(format!("Qdrant: {}", e));
+        let qdrant_timer = MetricsTimer::new();
+        STORAGE_OPERATIONS_TOTAL
+            .with_label_values(&["qdrant", "delete"])
+            .inc();
+
+        match self.qdrant.delete_document(document_id).await {
+            Ok(_) => {
+                STORAGE_OPERATION_DURATION_SECONDS
+                    .with_label_values(&["qdrant", "delete"])
+                    .observe(qdrant_timer.observe_duration());
+            }
+            Err(e) => {
+                STORAGE_ERRORS_TOTAL
+                    .with_label_values(&["qdrant", "delete", "storage_error"])
+                    .inc();
+                tracing::error!("Failed to delete from Qdrant: {}", e);
+                errors.push(format!("Qdrant: {}", e));
+            }
         }
 
         if !errors.is_empty() {
@@ -108,6 +172,16 @@ impl StorageManager {
         query_embedding: Vec<f32>,
         limit: usize,
     ) -> Result<Vec<TextChunk>> {
+        // Record search operations
+        STORAGE_OPERATIONS_TOTAL
+            .with_label_values(&["elasticsearch", "search"])
+            .inc();
+        STORAGE_OPERATIONS_TOTAL
+            .with_label_values(&["qdrant", "search"])
+            .inc();
+
+        let timer = MetricsTimer::new();
+
         // Execute searches in parallel
         let (es_results, qdrant_results) = tokio::join!(
             self.elasticsearch.search(query, limit),
@@ -135,6 +209,15 @@ impl StorageManager {
         merged.sort_by(|a, b| a.id.cmp(&b.id));
         merged.dedup_by(|a, b| a.id == b.id);
         merged.truncate(limit);
+
+        // Record search duration
+        let duration = timer.observe_duration();
+        STORAGE_OPERATION_DURATION_SECONDS
+            .with_label_values(&["elasticsearch", "search"])
+            .observe(duration);
+        STORAGE_OPERATION_DURATION_SECONDS
+            .with_label_values(&["qdrant", "search"])
+            .observe(duration);
 
         Ok(merged)
     }

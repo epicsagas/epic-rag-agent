@@ -1,4 +1,8 @@
 use crate::embedder::Embedder;
+use crate::metrics::{
+    MetricsTimer, EMBEDDINGS_GENERATED_TOTAL, EMBEDDING_GENERATION_DURATION_SECONDS,
+    OPENAI_API_CALLS_TOTAL, OPENAI_API_DURATION_SECONDS, OPENAI_API_ERRORS_TOTAL,
+};
 use crate::models::{ProcessorError, Result};
 use async_trait::async_trait;
 use reqwest::Client;
@@ -56,6 +60,9 @@ impl OpenAIEmbedder {
 
     /// Create embeddings via OpenAI API
     async fn create_embeddings(&self, texts: Vec<String>) -> Result<Vec<Vec<f32>>> {
+        let timer = MetricsTimer::new();
+        let text_count = texts.len();
+
         let request = EmbeddingRequest {
             input: texts.clone(),
             model: self.model.clone(),
@@ -65,6 +72,11 @@ impl OpenAIEmbedder {
         let mut delay = Duration::from_millis(1000);
 
         loop {
+            // Record API call
+            OPENAI_API_CALLS_TOTAL
+                .with_label_values(&["embeddings", &self.model])
+                .inc();
+
             match self
                 .client
                 .post("https://api.openai.com/v1/embeddings")
@@ -79,7 +91,12 @@ impl OpenAIEmbedder {
                         let embedding_response: EmbeddingResponse = response
                             .json()
                             .await
-                            .map_err(|e| ProcessorError::EmbeddingError(format!("Failed to parse response: {}", e)))?;
+                            .map_err(|e| {
+                                OPENAI_API_ERRORS_TOTAL
+                                    .with_label_values(&["embeddings", "parse_error"])
+                                    .inc();
+                                ProcessorError::EmbeddingError(format!("Failed to parse response: {}", e))
+                            })?;
 
                         let embeddings: Vec<Vec<f32>> = embedding_response
                             .data
@@ -88,6 +105,9 @@ impl OpenAIEmbedder {
                             .collect();
 
                         if embeddings.len() != texts.len() {
+                            OPENAI_API_ERRORS_TOTAL
+                                .with_label_values(&["embeddings", "count_mismatch"])
+                                .inc();
                             return Err(ProcessorError::EmbeddingError(format!(
                                 "Expected {} embeddings, got {}",
                                 texts.len(),
@@ -95,9 +115,20 @@ impl OpenAIEmbedder {
                             )));
                         }
 
+                        // Record success metrics
+                        OPENAI_API_DURATION_SECONDS
+                            .with_label_values(&["embeddings", &self.model])
+                            .observe(timer.observe_duration());
+                        EMBEDDINGS_GENERATED_TOTAL
+                            .with_label_values(&[&self.model])
+                            .inc_by(text_count as f64);
+
                         return Ok(embeddings);
                     } else if response.status().as_u16() == 429 && retries < self.max_retries {
                         // Rate limited, retry with exponential backoff
+                        OPENAI_API_ERRORS_TOTAL
+                            .with_label_values(&["embeddings", "rate_limit"])
+                            .inc();
                         tracing::warn!("Rate limited by OpenAI API, retrying in {:?}", delay);
                         tokio::time::sleep(delay).await;
                         retries += 1;
@@ -109,6 +140,9 @@ impl OpenAIEmbedder {
                             .text()
                             .await
                             .unwrap_or_else(|_| "Unknown error".to_string());
+                        OPENAI_API_ERRORS_TOTAL
+                            .with_label_values(&["embeddings", "api_error"])
+                            .inc();
                         return Err(ProcessorError::EmbeddingError(format!(
                             "OpenAI API error ({}): {}",
                             status, error_text
@@ -116,6 +150,9 @@ impl OpenAIEmbedder {
                     }
                 }
                 Err(e) if retries < self.max_retries => {
+                    OPENAI_API_ERRORS_TOTAL
+                        .with_label_values(&["embeddings", "network_error"])
+                        .inc();
                     tracing::warn!("Network error calling OpenAI API, retrying in {:?}: {}", delay, e);
                     tokio::time::sleep(delay).await;
                     retries += 1;
@@ -123,6 +160,9 @@ impl OpenAIEmbedder {
                     continue;
                 }
                 Err(e) => {
+                    OPENAI_API_ERRORS_TOTAL
+                        .with_label_values(&["embeddings", "network_error"])
+                        .inc();
                     return Err(ProcessorError::EmbeddingError(format!(
                         "Failed to call OpenAI API after {} retries: {}",
                         self.max_retries, e
@@ -140,6 +180,8 @@ impl Embedder for OpenAIEmbedder {
             return Ok(Vec::new());
         }
 
+        let timer = MetricsTimer::new();
+
         // Process in batches to respect API limits
         let mut all_embeddings = Vec::new();
 
@@ -148,6 +190,11 @@ impl Embedder for OpenAIEmbedder {
             let embeddings = self.create_embeddings(batch_texts).await?;
             all_embeddings.extend(embeddings);
         }
+
+        // Record overall embedding generation time
+        EMBEDDING_GENERATION_DURATION_SECONDS
+            .with_label_values(&[&self.model])
+            .observe(timer.observe_duration());
 
         Ok(all_embeddings)
     }

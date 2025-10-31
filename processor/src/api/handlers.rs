@@ -4,6 +4,10 @@ use crate::api::schemas::{
 };
 use crate::chunker::ChunkerFactory;
 use crate::embedder::{Embedder, OpenAIEmbedder};
+use crate::metrics::{
+    MetricsTimer, CHUNKS_GENERATED_TOTAL, CHUNKS_PER_DOCUMENT, DOCUMENTS_FAILED_TOTAL,
+    DOCUMENTS_PROCESSED_TOTAL, DOCUMENT_PROCESSING_DURATION_SECONDS,
+};
 use crate::models::{ChunkConfig, Document, FileType, JobStatus, ProcessorError, Result};
 use crate::parser::ParserFactory;
 use crate::storage::StorageManager;
@@ -44,6 +48,9 @@ pub async fn ingest_document(
     State(state): State<AppState>,
     Json(request): Json<IngestRequest>,
 ) -> Result<Json<IngestResponse>> {
+    // Start metrics timer
+    let timer = MetricsTimer::new();
+
     // Validate request
     if request.file_content.is_none() && request.file_path.is_none() {
         return Err(ProcessorError::InvalidRequest(
@@ -63,7 +70,20 @@ pub async fn ingest_document(
     );
 
     // Parse document
-    let document = parse_document_from_request(&request, &document_id).await?;
+    let document = match parse_document_from_request(&request, &document_id).await {
+        Ok(doc) => doc,
+        Err(e) => {
+            let file_type = FileType::from_filename(&request.filename)
+                .map(|ft| ft.as_str())
+                .unwrap_or("unknown");
+            DOCUMENTS_FAILED_TOTAL
+                .with_label_values(&[file_type, "parsing_error"])
+                .inc();
+            return Err(e);
+        }
+    };
+
+    let file_type = document.file_type.as_str();
 
     // Chunk document
     let chunker = ChunkerFactory::create(request.chunking_strategy)?;
@@ -76,13 +96,39 @@ pub async fn ingest_document(
         ),
     };
 
-    let chunks = chunker.chunk(&document.content, &document.id, &chunk_config)?;
+    let chunks = match chunker.chunk(&document.content, &document.id, &chunk_config) {
+        Ok(c) => c,
+        Err(e) => {
+            DOCUMENTS_FAILED_TOTAL
+                .with_label_values(&[file_type, "chunking_error"])
+                .inc();
+            return Err(e);
+        }
+    };
 
-    tracing::info!("Created {} chunks for document {}", chunks.len(), document_id);
+    let chunk_count = chunks.len();
+    tracing::info!("Created {} chunks for document {}", chunk_count, document_id);
+
+    // Record chunking metrics
+    let strategy = format!("{:?}", request.chunking_strategy).to_lowercase();
+    CHUNKS_GENERATED_TOTAL
+        .with_label_values(&[&strategy])
+        .inc_by(chunk_count as f64);
+    CHUNKS_PER_DOCUMENT
+        .with_label_values(&[file_type])
+        .set(chunk_count as f64);
 
     // Generate embeddings
     let texts: Vec<String> = chunks.iter().map(|c| c.content.clone()).collect();
-    let embeddings = state.embedder.embed(texts).await?;
+    let embeddings = match state.embedder.embed(texts).await {
+        Ok(e) => e,
+        Err(e) => {
+            DOCUMENTS_FAILED_TOTAL
+                .with_label_values(&[file_type, "embedding_error"])
+                .inc();
+            return Err(e);
+        }
+    };
 
     tracing::info!(
         "Generated {} embeddings for document {}",
@@ -91,10 +137,27 @@ pub async fn ingest_document(
     );
 
     // Store to Elasticsearch and Qdrant
-    state
+    match state
         .storage
         .store_all(chunks, embeddings, &document)
-        .await?;
+        .await
+    {
+        Ok(_) => {}
+        Err(e) => {
+            DOCUMENTS_FAILED_TOTAL
+                .with_label_values(&[file_type, "storage_error"])
+                .inc();
+            return Err(e);
+        }
+    }
+
+    // Record success metrics
+    DOCUMENTS_PROCESSED_TOTAL
+        .with_label_values(&[file_type])
+        .inc();
+    DOCUMENT_PROCESSING_DURATION_SECONDS
+        .with_label_values(&[file_type])
+        .observe(timer.observe_duration());
 
     tracing::info!("Successfully processed document {}", document_id);
 

@@ -1,6 +1,7 @@
 """LangGraph RAG workflow with hybrid search orchestration."""
 
 import logging
+import time
 from typing import List, TypedDict
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -8,6 +9,19 @@ from langchain_openai import ChatOpenAI
 from langgraph.graph import StateGraph, END
 
 from ..connectors import ElasticsearchConnector, QdrantConnector
+from ..metrics import (
+    llm_api_calls_total,
+    llm_api_duration_seconds,
+    llm_api_errors_total,
+    query_processing_duration_seconds,
+    query_success_total,
+    query_errors_total,
+    search_duration_seconds,
+    search_operations_total,
+    search_results_count,
+    workflow_step_duration_seconds,
+    workflow_step_errors_total,
+)
 from ..models.schemas import Document
 
 logger = logging.getLogger(__name__)
@@ -89,10 +103,32 @@ class RAGWorkflow:
         query = state["query"]
         logger.info(f"Executing hybrid search for query: {query}")
 
+        start_time = time.time()
+
         try:
-            # Parallel search execution
+            # BM25 search
+            bm25_start = time.time()
+            search_operations_total.labels(search_type="bm25", backend="elasticsearch").inc()
             bm25_results = await self.es_connector.search(query, self.top_k)
+            bm25_duration = time.time() - bm25_start
+            search_duration_seconds.labels(
+                search_type="bm25", backend="elasticsearch"
+            ).observe(bm25_duration)
+            search_results_count.labels(
+                search_type="bm25", backend="elasticsearch"
+            ).observe(len(bm25_results))
+
+            # Vector search
+            vector_start = time.time()
+            search_operations_total.labels(search_type="vector", backend="qdrant").inc()
             vector_results = await self.qdrant_connector.search(query, self.top_k)
+            vector_duration = time.time() - vector_start
+            search_duration_seconds.labels(
+                search_type="vector", backend="qdrant"
+            ).observe(vector_duration)
+            search_results_count.labels(
+                search_type="vector", backend="qdrant"
+            ).observe(len(vector_results))
 
             state["bm25_results"] = bm25_results
             state["vector_results"] = vector_results
@@ -101,8 +137,16 @@ class RAGWorkflow:
                 f"{len(vector_results)} vector results"
             )
 
+            # Record workflow step duration
+            workflow_step_duration_seconds.labels(step_name="search").observe(
+                time.time() - start_time
+            )
+
         except Exception as e:
             logger.error(f"Search node failed: {e}")
+            workflow_step_errors_total.labels(
+                step_name="search", error_type=type(e).__name__
+            ).inc()
             state["error"] = f"Search failed: {str(e)}"
 
         return state
@@ -120,6 +164,8 @@ class RAGWorkflow:
         vector_results = state.get("vector_results", [])
 
         logger.info("Merging search results with Reciprocal Rank Fusion")
+
+        start_time = time.time()
 
         try:
             # Reciprocal Rank Fusion (RRF)
@@ -154,8 +200,16 @@ class RAGWorkflow:
             state["merged_results"] = merged
             logger.info(f"Merged to {len(merged)} unique results")
 
+            # Record workflow step duration
+            workflow_step_duration_seconds.labels(step_name="merge").observe(
+                time.time() - start_time
+            )
+
         except Exception as e:
             logger.error(f"Merge node failed: {e}")
+            workflow_step_errors_total.labels(
+                step_name="merge", error_type=type(e).__name__
+            ).inc()
             state["error"] = f"Merge failed: {str(e)}"
 
         return state
@@ -173,6 +227,8 @@ class RAGWorkflow:
         documents = state.get("merged_results", [])
 
         logger.info(f"Generating LLM response with {len(documents)} context documents")
+
+        start_time = time.time()
 
         try:
             # Build context from top documents
@@ -195,14 +251,35 @@ Cite document numbers [Document N] when referencing specific information."""
                 ),
             ]
 
+            # Record LLM API call
+            llm_start = time.time()
+            llm_api_calls_total.labels(provider="openai", model="gpt-4-turbo-preview").inc()
+
             # Generate response
             response = await self.llm.ainvoke(messages)
             state["llm_response"] = response.content
 
+            # Record LLM metrics
+            llm_duration = time.time() - llm_start
+            llm_api_duration_seconds.labels(
+                provider="openai", model="gpt-4-turbo-preview"
+            ).observe(llm_duration)
+
             logger.info("LLM response generated successfully")
+
+            # Record workflow step duration
+            workflow_step_duration_seconds.labels(step_name="generate").observe(
+                time.time() - start_time
+            )
 
         except Exception as e:
             logger.error(f"Generate node failed: {e}")
+            llm_api_errors_total.labels(
+                provider="openai", error_type=type(e).__name__
+            ).inc()
+            workflow_step_errors_total.labels(
+                step_name="generate", error_type=type(e).__name__
+            ).inc()
             state["error"] = f"Generation failed: {str(e)}"
             state["llm_response"] = (
                 "I apologize, but I encountered an error generating a response."
@@ -229,7 +306,30 @@ Cite document numbers [Document N] when referencing specific information."""
         }
 
         logger.info(f"Starting RAG workflow for query: {query}")
-        result = await self.graph.ainvoke(initial_state)
-        logger.info("RAG workflow completed")
 
-        return result
+        start_time = time.time()
+
+        try:
+            result = await self.graph.ainvoke(initial_state)
+            logger.info("RAG workflow completed")
+
+            # Record success metrics
+            query_success_total.inc()
+            query_processing_duration_seconds.observe(time.time() - start_time)
+
+            return result
+
+        except Exception as e:
+            logger.error(f"RAG workflow failed: {e}")
+            query_errors_total.labels(error_type=type(e).__name__).inc()
+            query_processing_duration_seconds.observe(time.time() - start_time)
+
+            # Return error state
+            return {
+                "query": query,
+                "bm25_results": [],
+                "vector_results": [],
+                "merged_results": [],
+                "llm_response": "I apologize, but I encountered an error processing your query.",
+                "error": str(e),
+            }

@@ -57,6 +57,7 @@ thiserror = "1.0"
 # Metrics
 prometheus = "0.13"
 axum-prometheus = "0.6"
+lazy_static = "1.4"
 
 # Utilities
 uuid = { version = "1.6", features = ["v4", "serde"] }
