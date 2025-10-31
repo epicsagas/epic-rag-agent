@@ -534,3 +534,4 @@ k8s/**/secrets.yaml
 *.tar.gz
 *.zip
 deployment-*.log
+data/alertmanager/

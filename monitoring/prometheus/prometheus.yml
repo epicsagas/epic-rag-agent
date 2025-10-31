@@ -5,11 +5,12 @@ global:
     cluster: 'epic-rag-cluster'
     environment: 'development'
 
-# Alertmanager configuration (optional)
+# Alertmanager configuration
 alerting:
   alertmanagers:
     - static_configs:
-        - targets: []
+        - targets: ['alertmanager:9093']
+      timeout: 10s
 
 # Load rules once and periodically evaluate them
 rule_files:

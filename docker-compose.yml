@@ -145,6 +145,25 @@ services:
       - epic-rag-network
     restart: unless-stopped
 
+  # Alertmanager (Alert Routing & Notifications)
+  alertmanager:
+    image: prom/alertmanager:latest
+    container_name: epic-rag-alertmanager
+    ports:
+      - "9093:9093"
+    volumes:
+      - ./monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml
+      - ./monitoring/alertmanager/templates:/etc/alertmanager/templates
+      - ./data/alertmanager:/alertmanager
+    command:
+      - '--config.file=/etc/alertmanager/alertmanager.yml'
+      - '--storage.path=/alertmanager'
+      - '--web.external-url=http://localhost:9093'
+      - '--cluster.advertise-address=0.0.0.0:9093'
+    networks:
+      - epic-rag-network
+    restart: unless-stopped
+
   # Grafana (Metrics Visualization)
   grafana:
     image: grafana/grafana:latest
