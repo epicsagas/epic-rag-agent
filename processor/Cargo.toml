@@ -70,6 +70,6 @@ tempfile = "3.8"
 
 [profile.release]
 opt-level = 3
-lto = true
-codegen-units = 1
+lto = true      # Thin LTO uses ~50% less memory than full LTO
+codegen-units = 1  # Parallel compilation, lower memory per unit
 strip = true

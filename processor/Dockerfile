@@ -1,7 +1,7 @@
 # Multi-stage build for Epic RAG Document Processor
 
 # Build stage
-FROM rust:1.83-slim as builder
+FROM rust:slim as builder
 
 WORKDIR /app
 
@@ -26,7 +26,9 @@ COPY src ./src
 # Touch source files to ensure rebuild
 RUN touch src/main.rs src/lib.rs
 
-# Build release binary
+# Build release binary with memory constraints
+# Limit parallel jobs to reduce memory usage
+ENV CARGO_BUILD_JOBS=1
 RUN cargo build --release
 
 # Runtime stage

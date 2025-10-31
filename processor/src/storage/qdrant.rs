@@ -25,6 +25,7 @@ impl QdrantStorage {
         batch_size: Option<usize>,
     ) -> Result<Self> {
         let client = Qdrant::from_url(&url)
+            .timeout(std::time::Duration::from_secs(10))
             .build()
             .map_err(|e| ProcessorError::StorageError(format!("Failed to create Qdrant client: {}", e)))?;
 

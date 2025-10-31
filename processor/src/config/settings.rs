@@ -88,7 +88,7 @@ impl Settings {
         // Load .env file if it exists
         dotenvy::dotenv().ok();
 
-        let config = Config::builder()
+        let mut builder = Config::builder()
             // Set defaults
             .set_default("server.host", "0.0.0.0")?
             .set_default("server.port", 8081)?
@@ -109,9 +109,15 @@ impl Settings {
             .set_default("processing.job_timeout_seconds", 300)?
             .set_default("processing.temp_upload_dir", "/tmp/processor_uploads")?
             // Add environment variables with PROCESSOR_ prefix
-            // Use __ (double underscore) as separator for nested config
-            // e.g., PROCESSOR_OPENAI__API_KEY -> openai.api_key
-            .add_source(Environment::with_prefix("PROCESSOR").separator("__"))
+            // Use _ (single underscore) as separator for nested config
+            .add_source(Environment::with_prefix("PROCESSOR").separator("_"));
+
+        // Read OPENAI_API_KEY directly (without PROCESSOR_ prefix)
+        if let Ok(api_key) = std::env::var("OPENAI_API_KEY") {
+            builder = builder.set_override("openai.api_key", api_key)?;
+        }
+
+        let config = builder
             .build()
             .map_err(|e| ProcessorError::ConfigError(e.to_string()))?;
 
