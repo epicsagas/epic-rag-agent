@@ -1,0 +1,393 @@
+# Prometheus Alerting Rules for Epic RAG Agent
+# Version: 1.0.0
+# Last Updated: 2025-10-31
+
+groups:
+  # ========================================
+  # Service Availability Alerts
+  # ========================================
+  - name: service_availability
+    interval: 30s
+    rules:
+      - alert: ServiceDown
+        expr: up{job=~"epic-rag-.*"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          category: availability
+        annotations:
+          summary: "Service {{ $labels.job }} is down"
+          description: "{{ $labels.job }} on {{ $labels.instance }} has been down for more than 1 minute."
+          runbook_url: "https://github.com/your-org/epic-rag-agent/wiki/Runbook-ServiceDown"
+
+      - alert: ServiceFlapping
+        expr: changes(up{job=~"epic-rag-.*"}[5m]) > 3
+        for: 5m
+        labels:
+          severity: warning
+          category: availability
+        annotations:
+          summary: "Service {{ $labels.job }} is flapping"
+          description: "{{ $labels.job }} has restarted {{ $value }} times in the last 5 minutes."
+
+  # ========================================
+  # Performance Alerts
+  # ========================================
+  - name: performance
+    interval: 30s
+    rules:
+      - alert: HighRequestLatency
+        expr: |
+          histogram_quantile(0.95, 
+            rate(http_request_duration_seconds_bucket{job=~"epic-rag-.*"}[5m])
+          ) > 2
+        for: 5m
+        labels:
+          severity: warning
+          category: performance
+        annotations:
+          summary: "High request latency on {{ $labels.job }}"
+          description: "95th percentile latency is {{ $value }}s (threshold: 2s) for {{ $labels.job }}."
+
+      - alert: VeryHighRequestLatency
+        expr: |
+          histogram_quantile(0.95, 
+            rate(http_request_duration_seconds_bucket{job=~"epic-rag-.*"}[5m])
+          ) > 5
+        for: 2m
+        labels:
+          severity: critical
+          category: performance
+        annotations:
+          summary: "Very high request latency on {{ $labels.job }}"
+          description: "95th percentile latency is {{ $value }}s (threshold: 5s) for {{ $labels.job }}."
+
+      - alert: HighThroughput
+        expr: |
+          rate(http_requests_total{job=~"epic-rag-.*"}[5m]) > 1000
+        for: 5m
+        labels:
+          severity: info
+          category: performance
+        annotations:
+          summary: "High throughput on {{ $labels.job }}"
+          description: "{{ $labels.job }} is handling {{ $value }} requests/sec."
+
+  # ========================================
+  # Error Rate Alerts
+  # ========================================
+  - name: error_rates
+    interval: 30s
+    rules:
+      - alert: HighErrorRate
+        expr: |
+          (
+            rate(http_requests_total{job=~"epic-rag-.*", status=~"5.."}[5m])
+            /
+            rate(http_requests_total{job=~"epic-rag-.*"}[5m])
+          ) * 100 > 5
+        for: 5m
+        labels:
+          severity: warning
+          category: errors
+        annotations:
+          summary: "High error rate on {{ $labels.job }}"
+          description: "Error rate is {{ $value }}% (threshold: 5%) for {{ $labels.job }}."
+
+      - alert: CriticalErrorRate
+        expr: |
+          (
+            rate(http_requests_total{job=~"epic-rag-.*", status=~"5.."}[5m])
+            /
+            rate(http_requests_total{job=~"epic-rag-.*"}[5m])
+          ) * 100 > 10
+        for: 2m
+        labels:
+          severity: critical
+          category: errors
+        annotations:
+          summary: "Critical error rate on {{ $labels.job }}"
+          description: "Error rate is {{ $value }}% (threshold: 10%) for {{ $labels.job }}. Immediate action required!"
+
+      - alert: High4xxRate
+        expr: |
+          (
+            rate(http_requests_total{job=~"epic-rag-.*", status=~"4.."}[5m])
+            /
+            rate(http_requests_total{job=~"epic-rag-.*"}[5m])
+          ) * 100 > 20
+        for: 10m
+        labels:
+          severity: warning
+          category: errors
+        annotations:
+          summary: "High 4xx rate on {{ $labels.job }}"
+          description: "Client error rate is {{ $value }}% (threshold: 20%) for {{ $labels.job }}."
+
+  # ========================================
+  # Resource Utilization Alerts
+  # ========================================
+  - name: resource_utilization
+    interval: 30s
+    rules:
+      - alert: HighMemoryUsage
+        expr: |
+          (
+            process_resident_memory_bytes{job=~"epic-rag-.*"}
+            /
+            1024 / 1024 / 1024
+          ) > 1.5
+        for: 5m
+        labels:
+          severity: warning
+          category: resources
+        annotations:
+          summary: "High memory usage on {{ $labels.job }}"
+          description: "Memory usage is {{ $value }}GB (threshold: 1.5GB) for {{ $labels.job }}."
+
+      - alert: CriticalMemoryUsage
+        expr: |
+          (
+            process_resident_memory_bytes{job=~"epic-rag-.*"}
+            /
+            1024 / 1024 / 1024
+          ) > 2
+        for: 2m
+        labels:
+          severity: critical
+          category: resources
+        annotations:
+          summary: "Critical memory usage on {{ $labels.job }}"
+          description: "Memory usage is {{ $value }}GB (threshold: 2GB) for {{ $labels.job }}. Service may OOM!"
+
+      - alert: HighCPUUsage
+        expr: |
+          rate(process_cpu_seconds_total{job=~"epic-rag-.*"}[5m]) * 100 > 80
+        for: 10m
+        labels:
+          severity: warning
+          category: resources
+        annotations:
+          summary: "High CPU usage on {{ $labels.job }}"
+          description: "CPU usage is {{ $value }}% (threshold: 80%) for {{ $labels.job }}."
+
+  # ========================================
+  # Document Processing Alerts
+  # ========================================
+  - name: document_processing
+    interval: 30s
+    rules:
+      - alert: DocumentProcessingStalled
+        expr: |
+          rate(documents_processed_total{job="epic-rag-processor"}[10m]) == 0
+          and
+          documents_pending{job="epic-rag-processor"} > 0
+        for: 5m
+        labels:
+          severity: warning
+          category: processing
+        annotations:
+          summary: "Document processing appears stalled"
+          description: "No documents processed in 10 minutes, but {{ $value }} pending documents exist."
+
+      - alert: HighDocumentProcessingLatency
+        expr: |
+          histogram_quantile(0.95,
+            rate(document_processing_duration_seconds_bucket{job="epic-rag-processor"}[5m])
+          ) > 30
+        for: 5m
+        labels:
+          severity: warning
+          category: processing
+        annotations:
+          summary: "High document processing latency"
+          description: "95th percentile processing time is {{ $value }}s (threshold: 30s)."
+
+      - alert: HighDocumentProcessingFailureRate
+        expr: |
+          (
+            rate(documents_failed_total{job="epic-rag-processor"}[5m])
+            /
+            rate(documents_processed_total{job="epic-rag-processor"}[5m])
+          ) * 100 > 10
+        for: 5m
+        labels:
+          severity: critical
+          category: processing
+        annotations:
+          summary: "High document processing failure rate"
+          description: "Document processing failure rate is {{ $value }}% (threshold: 10%)."
+
+  # ========================================
+  # Storage Backend Alerts
+  # ========================================
+  - name: storage_backends
+    interval: 30s
+    rules:
+      - alert: ElasticsearchDown
+        expr: up{job="elasticsearch"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          category: storage
+        annotations:
+          summary: "Elasticsearch is down"
+          description: "Elasticsearch has been unreachable for more than 1 minute."
+
+      - alert: QdrantDown
+        expr: up{job="qdrant"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          category: storage
+        annotations:
+          summary: "Qdrant is down"
+          description: "Qdrant vector database has been unreachable for more than 1 minute."
+
+      - alert: StorageOperationSlow
+        expr: |
+          histogram_quantile(0.95,
+            rate(storage_operation_duration_seconds_bucket[5m])
+          ) > 1
+        for: 5m
+        labels:
+          severity: warning
+          category: storage
+        annotations:
+          summary: "Slow storage operations"
+          description: "95th percentile storage operation time is {{ $value }}s (threshold: 1s)."
+
+  # ========================================
+  # Vector Search Alerts
+  # ========================================
+  - name: vector_search
+    interval: 30s
+    rules:
+      - alert: VectorSearchLatencyHigh
+        expr: |
+          histogram_quantile(0.95,
+            rate(vector_search_duration_seconds_bucket{job="epic-rag-agent"}[5m])
+          ) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+          category: search
+        annotations:
+          summary: "High vector search latency"
+          description: "95th percentile search latency is {{ $value }}s (threshold: 0.5s)."
+
+      - alert: VectorSearchFailureRate
+        expr: |
+          (
+            rate(vector_search_failures_total{job="epic-rag-agent"}[5m])
+            /
+            rate(vector_search_requests_total{job="epic-rag-agent"}[5m])
+          ) * 100 > 5
+        for: 5m
+        labels:
+          severity: critical
+          category: search
+        annotations:
+          summary: "High vector search failure rate"
+          description: "Search failure rate is {{ $value }}% (threshold: 5%)."
+
+  # ========================================
+  # Prometheus Self-Monitoring
+  # ========================================
+  - name: prometheus_health
+    interval: 30s
+    rules:
+      - alert: PrometheusScrapeFailures
+        expr: |
+          rate(prometheus_target_scrapes_exceeded_sample_limit_total[5m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+          category: monitoring
+        annotations:
+          summary: "Prometheus scrape failures detected"
+          description: "Prometheus is experiencing scrape failures on {{ $labels.job }}."
+
+      - alert: PrometheusConfigReloadFailed
+        expr: prometheus_config_last_reload_successful == 0
+        for: 5m
+        labels:
+          severity: critical
+          category: monitoring
+        annotations:
+          summary: "Prometheus configuration reload failed"
+          description: "Prometheus failed to reload its configuration."
+
+      - alert: PrometheusTargetDown
+        expr: |
+          count(up{job=~"epic-rag-.*"} == 0) > 0
+        for: 5m
+        labels:
+          severity: warning
+          category: monitoring
+        annotations:
+          summary: "One or more Prometheus targets are down"
+          description: "{{ $value }} Epic RAG services are currently unreachable."
+
+  # ========================================
+  # Business Metrics Alerts
+  # ========================================
+  - name: business_metrics
+    interval: 1m
+    rules:
+      - alert: LowQueryVolume
+        expr: |
+          rate(query_requests_total{job="epic-rag-agent"}[1h]) < 0.1
+        for: 30m
+        labels:
+          severity: info
+          category: business
+        annotations:
+          summary: "Unusually low query volume"
+          description: "Query rate is {{ $value }}/sec, which is lower than expected."
+
+      - alert: ZeroTrafficDetected
+        expr: |
+          sum(rate(http_requests_total{job=~"epic-rag-.*"}[15m])) == 0
+        for: 15m
+        labels:
+          severity: warning
+          category: business
+        annotations:
+          summary: "Zero traffic detected across all services"
+          description: "No requests received in the last 15 minutes. Check if users can access the system."
+
+  # ========================================
+  # SLA Violation Alerts
+  # ========================================
+  - name: sla_violations
+    interval: 30s
+    rules:
+      - alert: SLAViolation_Availability
+        expr: |
+          (
+            sum(rate(http_requests_total{job=~"epic-rag-.*", status!~"5.."}[1h]))
+            /
+            sum(rate(http_requests_total{job=~"epic-rag-.*"}[1h]))
+          ) * 100 < 99.5
+        for: 5m
+        labels:
+          severity: critical
+          category: sla
+        annotations:
+          summary: "SLA violation: Availability below 99.5%"
+          description: "Current availability is {{ $value }}% (SLA: 99.5%)."
+
+      - alert: SLAViolation_ResponseTime
+        expr: |
+          histogram_quantile(0.99,
+            rate(http_request_duration_seconds_bucket{job=~"epic-rag-.*"}[1h])
+          ) > 3
+        for: 10m
+        labels:
+          severity: critical
+          category: sla
+        annotations:
+          summary: "SLA violation: Response time exceeds 3s"
+          description: "99th percentile response time is {{ $value }}s (SLA: <3s)."
+

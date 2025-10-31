@@ -13,8 +13,8 @@ alerting:
 
 # Load rules once and periodically evaluate them
 rule_files:
-  # - "first_rules.yml"
-  # - "second_rules.yml"
+  - "alerts.yml"      # Alerting rules for notifications
+  - "rules.yml"       # Recording rules for performance
 
 # Scrape configurations
 scrape_configs:

@@ -1,0 +1,339 @@
+# Prometheus Recording Rules for Epic RAG Agent
+# These pre-compute frequently used queries for better performance
+# Version: 1.0.0
+# Last Updated: 2025-10-31
+
+groups:
+  # ========================================
+  # HTTP Request Metrics
+  # ========================================
+  - name: http_request_recording_rules
+    interval: 30s
+    rules:
+      # Request rate by service
+      - record: job:http_requests:rate5m
+        expr: |
+          sum by (job) (
+            rate(http_requests_total[5m])
+          )
+
+      # Request rate by service and status
+      - record: job:http_requests_by_status:rate5m
+        expr: |
+          sum by (job, status) (
+            rate(http_requests_total[5m])
+          )
+
+      # Success rate (non-5xx) percentage
+      - record: job:http_requests_success_rate:percent
+        expr: |
+          (
+            sum by (job) (rate(http_requests_total{status!~"5.."}[5m]))
+            /
+            sum by (job) (rate(http_requests_total[5m]))
+          ) * 100
+
+      # Error rate (5xx) percentage
+      - record: job:http_requests_error_rate:percent
+        expr: |
+          (
+            sum by (job) (rate(http_requests_total{status=~"5.."}[5m]))
+            /
+            sum by (job) (rate(http_requests_total[5m]))
+          ) * 100
+
+      # Client error rate (4xx) percentage
+      - record: job:http_requests_client_error_rate:percent
+        expr: |
+          (
+            sum by (job) (rate(http_requests_total{status=~"4.."}[5m]))
+            /
+            sum by (job) (rate(http_requests_total[5m]))
+          ) * 100
+
+  # ========================================
+  # Latency Metrics
+  # ========================================
+  - name: latency_recording_rules
+    interval: 30s
+    rules:
+      # P50 latency by service
+      - record: job:http_request_duration_seconds:p50
+        expr: |
+          histogram_quantile(0.50,
+            sum by (job, le) (
+              rate(http_request_duration_seconds_bucket[5m])
+            )
+          )
+
+      # P95 latency by service
+      - record: job:http_request_duration_seconds:p95
+        expr: |
+          histogram_quantile(0.95,
+            sum by (job, le) (
+              rate(http_request_duration_seconds_bucket[5m])
+            )
+          )
+
+      # P99 latency by service
+      - record: job:http_request_duration_seconds:p99
+        expr: |
+          histogram_quantile(0.99,
+            sum by (job, le) (
+              rate(http_request_duration_seconds_bucket[5m])
+            )
+          )
+
+      # Average latency by service
+      - record: job:http_request_duration_seconds:avg
+        expr: |
+          sum by (job) (rate(http_request_duration_seconds_sum[5m]))
+          /
+          sum by (job) (rate(http_request_duration_seconds_count[5m]))
+
+  # ========================================
+  # Document Processing Metrics
+  # ========================================
+  - name: document_processing_recording_rules
+    interval: 30s
+    rules:
+      # Documents processed per second
+      - record: processor:documents_processed:rate5m
+        expr: |
+          rate(documents_processed_total{job="epic-rag-processor"}[5m])
+
+      # Documents failed per second
+      - record: processor:documents_failed:rate5m
+        expr: |
+          rate(documents_failed_total{job="epic-rag-processor"}[5m])
+
+      # Document processing success rate
+      - record: processor:documents_success_rate:percent
+        expr: |
+          (
+            rate(documents_processed_total{job="epic-rag-processor"}[5m])
+            /
+            (
+              rate(documents_processed_total{job="epic-rag-processor"}[5m])
+              +
+              rate(documents_failed_total{job="epic-rag-processor"}[5m])
+            )
+          ) * 100
+
+      # Document processing failure rate
+      - record: processor:documents_failure_rate:percent
+        expr: |
+          (
+            rate(documents_failed_total{job="epic-rag-processor"}[5m])
+            /
+            (
+              rate(documents_processed_total{job="epic-rag-processor"}[5m])
+              +
+              rate(documents_failed_total{job="epic-rag-processor"}[5m])
+            )
+          ) * 100
+
+      # Average document processing time
+      - record: processor:document_processing_duration:avg
+        expr: |
+          rate(document_processing_duration_seconds_sum{job="epic-rag-processor"}[5m])
+          /
+          rate(document_processing_duration_seconds_count{job="epic-rag-processor"}[5m])
+
+      # P95 document processing time
+      - record: processor:document_processing_duration:p95
+        expr: |
+          histogram_quantile(0.95,
+            rate(document_processing_duration_seconds_bucket{job="epic-rag-processor"}[5m])
+          )
+
+  # ========================================
+  # Vector Search Metrics
+  # ========================================
+  - name: vector_search_recording_rules
+    interval: 30s
+    rules:
+      # Search requests per second
+      - record: agent:vector_search_requests:rate5m
+        expr: |
+          rate(vector_search_requests_total{job="epic-rag-agent"}[5m])
+
+      # Search success rate
+      - record: agent:vector_search_success_rate:percent
+        expr: |
+          (
+            (
+              rate(vector_search_requests_total{job="epic-rag-agent"}[5m])
+              -
+              rate(vector_search_failures_total{job="epic-rag-agent"}[5m])
+            )
+            /
+            rate(vector_search_requests_total{job="epic-rag-agent"}[5m])
+          ) * 100
+
+      # Average search latency
+      - record: agent:vector_search_duration:avg
+        expr: |
+          rate(vector_search_duration_seconds_sum{job="epic-rag-agent"}[5m])
+          /
+          rate(vector_search_duration_seconds_count{job="epic-rag-agent"}[5m])
+
+      # P95 search latency
+      - record: agent:vector_search_duration:p95
+        expr: |
+          histogram_quantile(0.95,
+            rate(vector_search_duration_seconds_bucket{job="epic-rag-agent"}[5m])
+          )
+
+  # ========================================
+  # Storage Backend Metrics
+  # ========================================
+  - name: storage_recording_rules
+    interval: 30s
+    rules:
+      # Storage operation rate
+      - record: storage:operations:rate5m
+        expr: |
+          sum by (operation, backend) (
+            rate(storage_operations_total[5m])
+          )
+
+      # Storage operation success rate
+      - record: storage:operations_success_rate:percent
+        expr: |
+          (
+            sum by (backend) (rate(storage_operations_total{status="success"}[5m]))
+            /
+            sum by (backend) (rate(storage_operations_total[5m]))
+          ) * 100
+
+      # Average storage operation duration
+      - record: storage:operation_duration:avg
+        expr: |
+          sum by (backend, operation) (rate(storage_operation_duration_seconds_sum[5m]))
+          /
+          sum by (backend, operation) (rate(storage_operation_duration_seconds_count[5m]))
+
+      # P95 storage operation duration
+      - record: storage:operation_duration:p95
+        expr: |
+          histogram_quantile(0.95,
+            sum by (backend, operation, le) (
+              rate(storage_operation_duration_seconds_bucket[5m])
+            )
+          )
+
+  # ========================================
+  # Resource Utilization Metrics
+  # ========================================
+  - name: resource_recording_rules
+    interval: 30s
+    rules:
+      # Memory usage by service (GB)
+      - record: job:memory_usage_gb:current
+        expr: |
+          process_resident_memory_bytes{job=~"epic-rag-.*"}
+          /
+          1024 / 1024 / 1024
+
+      # CPU usage percentage by service
+      - record: job:cpu_usage_percent:rate5m
+        expr: |
+          rate(process_cpu_seconds_total{job=~"epic-rag-.*"}[5m]) * 100
+
+      # Open file descriptors by service
+      - record: job:open_fds:current
+        expr: |
+          process_open_fds{job=~"epic-rag-.*"}
+
+  # ========================================
+  # Service Health Metrics
+  # ========================================
+  - name: service_health_recording_rules
+    interval: 30s
+    rules:
+      # Service uptime percentage (last hour)
+      - record: job:uptime_percent:1h
+        expr: |
+          avg_over_time(up{job=~"epic-rag-.*"}[1h]) * 100
+
+      # Service availability (last 24 hours)
+      - record: job:availability_percent:24h
+        expr: |
+          avg_over_time(up{job=~"epic-rag-.*"}[24h]) * 100
+
+      # Total services up
+      - record: epic_rag:services_up:count
+        expr: |
+          count(up{job=~"epic-rag-.*"} == 1)
+
+      # Total services down
+      - record: epic_rag:services_down:count
+        expr: |
+          count(up{job=~"epic-rag-.*"} == 0)
+
+  # ========================================
+  # Aggregated System Metrics
+  # ========================================
+  - name: system_aggregate_recording_rules
+    interval: 30s
+    rules:
+      # Total request rate across all services
+      - record: epic_rag:total_requests:rate5m
+        expr: |
+          sum(rate(http_requests_total{job=~"epic-rag-.*"}[5m]))
+
+      # Overall system success rate
+      - record: epic_rag:overall_success_rate:percent
+        expr: |
+          (
+            sum(rate(http_requests_total{job=~"epic-rag-.*", status!~"5.."}[5m]))
+            /
+            sum(rate(http_requests_total{job=~"epic-rag-.*"}[5m]))
+          ) * 100
+
+      # Total memory usage across all services (GB)
+      - record: epic_rag:total_memory_gb:current
+        expr: |
+          sum(process_resident_memory_bytes{job=~"epic-rag-.*"})
+          /
+          1024 / 1024 / 1024
+
+      # Total CPU usage across all services
+      - record: epic_rag:total_cpu_percent:rate5m
+        expr: |
+          sum(rate(process_cpu_seconds_total{job=~"epic-rag-.*"}[5m])) * 100
+
+  # ========================================
+  # SLA Compliance Metrics
+  # ========================================
+  - name: sla_recording_rules
+    interval: 1m
+    rules:
+      # Hourly availability SLA
+      - record: epic_rag:sla_availability:1h
+        expr: |
+          (
+            sum(rate(http_requests_total{job=~"epic-rag-.*", status!~"5.."}[1h]))
+            /
+            sum(rate(http_requests_total{job=~"epic-rag-.*"}[1h]))
+          ) * 100
+
+      # Daily availability SLA
+      - record: epic_rag:sla_availability:24h
+        expr: |
+          (
+            sum(rate(http_requests_total{job=~"epic-rag-.*", status!~"5.."}[24h]))
+            /
+            sum(rate(http_requests_total{job=~"epic-rag-.*"}[24h]))
+          ) * 100
+
+      # Hourly P99 latency SLA
+      - record: epic_rag:sla_latency_p99:1h
+        expr: |
+          histogram_quantile(0.99,
+            sum by (le) (
+              rate(http_request_duration_seconds_bucket{job=~"epic-rag-.*"}[1h])
+            )
+          )
+
