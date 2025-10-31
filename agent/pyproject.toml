@@ -23,6 +23,8 @@ pydantic-settings = "^2.1.0"
 # Utilities
 python-dotenv = "^1.0.0"
 httpx = "^0.25.2"
+# Monitoring
+prometheus-fastapi-instrumentator = "^6.1.0"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^7.4.3"

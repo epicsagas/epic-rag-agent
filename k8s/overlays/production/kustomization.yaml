@@ -1,0 +1,99 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: epic-rag
+
+# Base configuration
+bases:
+  - ../../base
+
+# Production-specific labels
+commonLabels:
+  environment: production
+
+# Production-specific annotations
+commonAnnotations:
+  deployment.environment: production
+  managed-by: kustomize
+
+# Image tags (updated by CI/CD)
+images:
+  - name: epic-rag-agent
+    newName: ghcr.io/your-org/epic-rag-agent-agent
+    newTag: main
+  - name: epic-rag-gateway
+    newName: ghcr.io/your-org/epic-rag-agent-gateway
+    newTag: main
+  - name: epic-rag-processor
+    newName: ghcr.io/your-org/epic-rag-agent-processor
+    newTag: main
+
+# Production replicas (as specified in PHASE4)
+replicas:
+  - name: epic-rag-gateway
+    count: 3
+  - name: epic-rag-processor
+    count: 2
+  - name: epic-rag-agent
+    count: 2
+
+# Production resource settings
+patches:
+  - target:
+      kind: Deployment
+      name: epic-rag-gateway
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: 250m
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/memory
+        value: 256Mi
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits/cpu
+        value: 500m
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits/memory
+        value: 512Mi
+
+  - target:
+      kind: Deployment
+      name: epic-rag-processor
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: 500m
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/memory
+        value: 512Mi
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits/cpu
+        value: 2000m
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits/memory
+        value: 2Gi
+
+  - target:
+      kind: Deployment
+      name: epic-rag-agent
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: 500m
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/memory
+        value: 512Mi
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits/cpu
+        value: 1000m
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits/memory
+        value: 1Gi
+
+# Production-specific configurations
+configMapGenerator:
+  - name: epic-rag-config
+    literals:
+      - LOG_LEVEL=INFO
+      - RUST_LOG=info
+

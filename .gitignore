@@ -520,3 +520,17 @@ $RECYCLE.BIN/
 *.lnk
 
 # End of https://www.toptal.com/developers/gitignore/api/macos,windows,linux,visualstudiocode,intellij+all,rust,python,node,react
+# Phase 4 - Monitoring & Data
+data/prometheus/
+data/grafana/
+*.prom
+*.db
+
+# Kubernetes secrets (template only, actual secrets via kubectl)
+k8s/**/secrets.yaml
+!k8s/base/secrets.yaml
+
+# Deployment artifacts
+*.tar.gz
+*.zip
+deployment-*.log

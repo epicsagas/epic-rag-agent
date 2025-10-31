@@ -7,6 +7,8 @@ use tower_http::{
 };
 use tracing::Level;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
+use axum_prometheus::PrometheusMetricLayer;
+use axum::routing::get;
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -78,13 +80,19 @@ async fn main() -> Result<()> {
     // Create application state
     let state = epic_rag_processor::api::AppState { storage, embedder };
 
+    // Create Prometheus metrics layer
+    let (prometheus_layer, metric_handle) = PrometheusMetricLayer::pair();
+
     // Build router with all routes
     let app = epic_rag_processor::api::create_router(state)
+        // Add metrics endpoint
+        .route("/metrics", get(|| async move { metric_handle.render() }))
         .layer(
             TraceLayer::new_for_http()
                 .make_span_with(DefaultMakeSpan::new().level(Level::INFO))
                 .on_response(DefaultOnResponse::new().level(Level::INFO)),
         )
+        .layer(prometheus_layer)
         .layer(CorsLayer::permissive());
 
     // Create server address
@@ -108,6 +116,7 @@ async fn main() -> Result<()> {
     tracing::info!("  GET    /ingest/:job_id/status - Get job status");
     tracing::info!("  DELETE /documents/:id    - Delete document");
     tracing::info!("  GET    /health           - Health check");
+    tracing::info!("  GET    /metrics          - Prometheus metrics");
 
     // Start server
     let listener = tokio::net::TcpListener::bind(addr).await.map_err(|e| {

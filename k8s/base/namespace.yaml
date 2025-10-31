@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: epic-rag
+  labels:
+    name: epic-rag
+    environment: production

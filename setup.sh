@@ -46,6 +46,7 @@ cat << "EOF"
 ║   Phase 1: Python LangGraph Agent ✅              ║
 ║   Phase 2: Rust API Gateway ✅                    ║
 ║   Phase 3: Rust Document Processor ✅             ║
+║   Phase 4: Monitoring & K8s Deployment ✅         ║
 ║                                                   ║
 ╚═══════════════════════════════════════════════════╝
 EOF
@@ -230,8 +231,12 @@ fi
 # 7. 데이터 디렉토리 생성
 log_step "[7/9] 데이터 디렉토리 생성"
 
-mkdir -p data/elasticsearch data/qdrant
+mkdir -p data/elasticsearch data/qdrant data/prometheus data/grafana
 log_success "데이터 디렉토리 생성 완료"
+log_info "  - Elasticsearch: data/elasticsearch"
+log_info "  - Qdrant: data/qdrant"
+log_info "  - Prometheus: data/prometheus"
+log_info "  - Grafana: data/grafana"
 
 # 8. 테스트 실행
 log_step "[8/9] 테스트 실행"
@@ -286,8 +291,21 @@ echo "   docker-compose up -d"
 echo ""
 
 echo -e "${CYAN}2. 헬스 체크:${NC}"
-echo "   curl http://localhost:8080/health  # Gateway"
-echo "   curl http://localhost:8081/health  # Processor"
+echo "   curl http://localhost:8080/health   # Gateway"
+echo "   curl http://localhost:8081/health   # Processor"
+echo "   curl http://localhost:8000/health   # Agent"
+echo ""
+
+echo -e "${CYAN}2-1. 메트릭 확인 (Prometheus):${NC}"
+echo "   curl http://localhost:8080/metrics  # Gateway metrics"
+echo "   curl http://localhost:8081/metrics  # Processor metrics"
+echo "   curl http://localhost:8000/metrics  # Agent metrics"
+echo ""
+
+echo -e "${CYAN}2-2. 모니터링 대시보드:${NC}"
+echo "   Prometheus: http://localhost:9090"
+echo "   Grafana:    http://localhost:3000 (admin/admin)"
+echo "   - Dashboard: Epic RAG System Overview"
 echo ""
 
 echo -e "${CYAN}3. 테스트:${NC}"
@@ -333,15 +351,34 @@ echo -e "${CYAN}전체 재빌드:${NC}"
 echo "   docker-compose build --no-cache"
 echo ""
 
+echo -e "${CYAN}Kubernetes 배포 (선택사항):${NC}"
+echo "   # Staging 환경"
+echo "   kubectl apply -k k8s/overlays/staging/"
+echo ""
+echo "   # Production 환경"
+echo "   kubectl apply -k k8s/overlays/production/"
+echo ""
+echo "   # 상태 확인"
+echo "   kubectl get all,hpa -n epic-rag"
+echo ""
+
 log_step "문서"
 
-echo "📚 README.md              - 프로젝트 개요"
-echo "📚 QUICKSTART.md          - 빠른 시작 가이드"
-echo "📚 API_REFERENCE.md       - API 문서 (한글)"
-echo "📚 PLAN.md                - 전체 아키텍처"
-echo "📚 DEPLOYMENT.md          - Phase 3 배포 가이드"
-echo "📚 gateway/README.md      - Gateway 문서"
-echo "📚 processor/README.md    - Processor 문서"
+echo "📚 README.md                       - 프로젝트 개요"
+echo "📚 QUICKSTART.md                   - 빠른 시작 가이드"
+echo "📚 QUICKSTART_PHASE4_COMPLETE.md   - Phase 4 빠른 시작"
+echo "📚 API_REFERENCE.md                - API 문서 (한글)"
+echo "📚 PLAN.md                         - 전체 아키텍처"
+echo ""
+echo "📊 Phase 4 문서:"
+echo "   PHASE4_FINAL_STATUS.md          - Phase 4 완료 보고서"
+echo "   PHASE4_IMPLEMENTATION.md        - Phase 4 구현 가이드"
+echo "   k8s/base/README.md              - Kubernetes 가이드"
+echo ""
+echo "📚 컴포넌트별 문서:"
+echo "   gateway/README.md               - Gateway 문서"
+echo "   processor/README.md             - Processor 문서"
+echo "   agent/README.md                 - Agent 문서"
 echo ""
 
 log_step "주의사항"
@@ -353,10 +390,16 @@ echo ""
 
 log_info "문제가 발생하면 다음을 확인하세요:"
 echo "  1. Docker가 실행 중인지 확인"
-echo "  2. 포트 8080, 8081, 8000이 사용 가능한지 확인"
+echo "  2. 포트가 사용 가능한지 확인:"
+echo "     - 8080 (Gateway), 8081 (Processor), 8000 (Agent)"
+echo "     - 9090 (Prometheus), 3000 (Grafana)"
+echo "     - 9222 (Elasticsearch), 6333/6334 (Qdrant)"
 echo "  3. .env 파일 설정 확인"
-echo "  4. Rust 버전이 1.83 이상인지 확인: rustc --version"
-echo "  5. 로그 확인: docker-compose logs"
+echo "  4. Rust 버전이 1.75 이상인지 확인: rustc --version"
+echo "  5. Python 버전이 3.11 이상인지 확인: python3 --version"
+echo "  6. 로그 확인:"
+echo "     - 전체: docker-compose logs"
+echo "     - 특정 서비스: docker-compose logs gateway"
 echo ""
 
 echo -e "${GREEN}Happy Hacking! 🚀${NC}"

@@ -1,0 +1,161 @@
+---
+# Gateway Network Policy
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: epic-rag-gateway-policy
+  namespace: epic-rag
+spec:
+  podSelector:
+    matchLabels:
+      app: epic-rag-gateway
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Allow incoming traffic from anywhere (external users)
+    - from:
+        - podSelector: {}
+      ports:
+        - protocol: TCP
+          port: 8080
+  egress:
+    # Allow outgoing to Agent
+    - to:
+        - podSelector:
+            matchLabels:
+              app: epic-rag-agent
+      ports:
+        - protocol: TCP
+          port: 8000
+    # Allow DNS
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - protocol: UDP
+          port: 53
+
+---
+# Processor Network Policy
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: epic-rag-processor-policy
+  namespace: epic-rag
+spec:
+  podSelector:
+    matchLabels:
+      app: epic-rag-processor
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Allow incoming from Gateway only
+    - from:
+        - podSelector:
+            matchLabels:
+              app: epic-rag-gateway
+      ports:
+        - protocol: TCP
+          port: 8081
+    # Allow Prometheus scraping
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              name: monitoring
+      ports:
+        - protocol: TCP
+          port: 8081
+  egress:
+    # Allow outgoing to Elasticsearch
+    - to:
+        - podSelector:
+            matchLabels:
+              app: elasticsearch
+      ports:
+        - protocol: TCP
+          port: 9200
+    # Allow outgoing to Qdrant
+    - to:
+        - podSelector:
+            matchLabels:
+              app: qdrant
+      ports:
+        - protocol: TCP
+          port: 6333
+        - protocol: TCP
+          port: 6334
+    # Allow outgoing to OpenAI API (external)
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - protocol: TCP
+          port: 443
+    # Allow DNS
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - protocol: UDP
+          port: 53
+
+---
+# Agent Network Policy
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: epic-rag-agent-policy
+  namespace: epic-rag
+spec:
+  podSelector:
+    matchLabels:
+      app: epic-rag-agent
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Allow incoming from Gateway only
+    - from:
+        - podSelector:
+            matchLabels:
+              app: epic-rag-gateway
+      ports:
+        - protocol: TCP
+          port: 8000
+    # Allow Prometheus scraping
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              name: monitoring
+      ports:
+        - protocol: TCP
+          port: 8000
+  egress:
+    # Allow outgoing to Elasticsearch
+    - to:
+        - podSelector:
+            matchLabels:
+              app: elasticsearch
+      ports:
+        - protocol: TCP
+          port: 9200
+    # Allow outgoing to Qdrant
+    - to:
+        - podSelector:
+            matchLabels:
+              app: qdrant
+      ports:
+        - protocol: TCP
+          port: 6333
+    # Allow outgoing to OpenAI API (external)
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - protocol: TCP
+          port: 443
+    # Allow DNS
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - protocol: UDP
+          port: 53
+

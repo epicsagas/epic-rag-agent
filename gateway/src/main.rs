@@ -6,6 +6,7 @@ use axum::{
 use std::sync::Arc;
 use tower_http::trace::TraceLayer;
 use tracing::info;
+use axum_prometheus::PrometheusMetricLayer;
 
 // Use the library modules
 use epic_rag_gateway::{
@@ -13,7 +14,7 @@ use epic_rag_gateway::{
     client::AgentClient,
     middleware::{configure_cors, rate_limit::rate_limit_middleware, setup_tracing, RateLimitLayer},
     models::AppConfig,
-    routes::{ask_handler, health_handler, login_handler, metrics_handler},
+    routes::{ask_handler, health_handler, login_handler},
     AppState,
 };
 
@@ -38,11 +39,14 @@ async fn main() -> anyhow::Result<()> {
         agent_client,
     };
 
+    // Create Prometheus metrics layer
+    let (prometheus_layer, metric_handle) = PrometheusMetricLayer::pair();
+
     // Build router
     let app = Router::new()
         // Public routes (no auth required)
         .route("/health", get(health_handler))
-        .route("/metrics", get(metrics_handler))
+        .route("/metrics", get(|| async move { metric_handle.render() }))
         .route("/auth/login", post(login_handler))
         // Protected routes (auth required)
         .route(
@@ -59,6 +63,7 @@ async fn main() -> anyhow::Result<()> {
         )
         // Global middleware
         .layer(TraceLayer::new_for_http())
+        .layer(prometheus_layer)
         .layer(configure_cors(config.cors_allowed_origins.clone()))
         .with_state(state);
 
