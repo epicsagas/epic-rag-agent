@@ -1,6 +1,11 @@
 # Alertmanager Configuration for Epic RAG Agent
 # Version: 1.0.0
 # Last Updated: 2025-10-31
+#
+# NOTE: Alertmanager does not support environment variable substitution in YAML files.
+# If you change ports in .env, you must manually update the URLs in this file:
+# - Line 167, 170: Update Grafana/Prometheus URLs if ports change
+# - Default ports: Grafana=3000, Prometheus=9090, Alertmanager=9093
 
 global:
   # The smarthost and SMTP sender used for mail notifications.
@@ -164,9 +169,11 @@ receivers:
         actions:
           - type: button
             text: 'View in Grafana'
+            # Update this URL if you changed GRAFANA_PORT in .env
             url: 'http://localhost:3000/d/epic-rag-overview'
           - type: button
             text: 'View in Prometheus'
+            # Update this URL if you changed PROMETHEUS_PORT in .env
             url: 'http://localhost:9090/alerts'
   
   # Service availability alerts

@@ -18,43 +18,45 @@ rule_files:
   - "rules.yml"       # Recording rules for performance
 
 # Scrape configurations
+# Note: All targets use internal Docker network hostnames and ports
+# These ports are fixed within the Docker network and should not be changed
 scrape_configs:
   # Epic RAG Gateway metrics
   - job_name: 'epic-rag-gateway'
     static_configs:
-      - targets: ['gateway:8080']
+      - targets: ['gateway:8080']  # Internal port (fixed)
     metrics_path: '/metrics'
     scrape_interval: 10s
 
   # Epic RAG Processor metrics
   - job_name: 'epic-rag-processor'
     static_configs:
-      - targets: ['processor:8081']
+      - targets: ['processor:8081']  # Internal port (fixed)
     metrics_path: '/metrics'
     scrape_interval: 10s
 
   # Python Agent metrics (if exposed)
   - job_name: 'epic-rag-agent'
     static_configs:
-      - targets: ['agent:8000']
+      - targets: ['agent:8000']  # Internal port (fixed)
     metrics_path: '/metrics'
     scrape_interval: 10s
 
   # Prometheus self-monitoring
   - job_name: 'prometheus'
     static_configs:
-      - targets: ['localhost:9090']
+      - targets: ['localhost:9090']  # Internal port (fixed)
 
   # Elasticsearch metrics (if node exporter is enabled)
   - job_name: 'elasticsearch'
     static_configs:
-      - targets: ['elasticsearch:9200']
+      - targets: ['elasticsearch:9200']  # Internal port (fixed)
     metrics_path: '/_prometheus/metrics'
     scrape_interval: 30s
 
   # Qdrant metrics
   - job_name: 'qdrant'
     static_configs:
-      - targets: ['qdrant:6333']
+      - targets: ['qdrant:6333']  # Internal port (fixed)
     metrics_path: '/metrics'
     scrape_interval: 30s
