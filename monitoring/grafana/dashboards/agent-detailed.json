@@ -1,436 +1,615 @@
 {
-  "dashboard": {
-    "title": "Epic RAG Agent - Detailed Metrics",
-    "tags": ["epic-rag", "agent", "vector-search", "rag"],
-    "timezone": "browser",
-    "schemaVersion": 36,
-    "version": 1,
-    "refresh": "10s",
-    "time": {
-      "from": "now-1h",
-      "to": "now"
+  "title": "Epic RAG Agent - Detailed Metrics",
+  "tags": [
+    "epic-rag",
+    "agent",
+    "vector-search",
+    "rag"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 36,
+  "version": 1,
+  "refresh": "10s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Query Request Rate",
+      "type": "graph",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "expr": "sum by (endpoint) (rate(http_requests_total{job=\"epic-rag-agent\"}[5m]))",
+          "legendFormat": "{{endpoint}}",
+          "refId": "A"
+        }
+      ],
+      "yaxes": [
+        {
+          "format": "reqps",
+          "label": "Requests/sec"
+        },
+        {
+          "format": "short"
+        }
+      ]
     },
-    "panels": [
-      {
-        "id": 1,
-        "title": "Query Request Rate",
-        "type": "graph",
-        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
-        "targets": [
-          {
-            "expr": "sum by (endpoint) (rate(http_requests_total{job=\"epic-rag-agent\"}[5m]))",
-            "legendFormat": "{{endpoint}}",
-            "refId": "A"
-          }
-        ],
-        "yaxes": [
-          {"format": "reqps", "label": "Requests/sec"},
-          {"format": "short"}
-        ]
+    {
+      "id": 2,
+      "title": "Query Response Time",
+      "type": "graph",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
       },
-      {
-        "id": 2,
-        "title": "Query Response Time",
-        "type": "graph",
-        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
-        "targets": [
-          {
-            "expr": "histogram_quantile(0.50, rate(http_request_duration_seconds_bucket{job=\"epic-rag-agent\"}[5m]))",
-            "legendFormat": "p50",
-            "refId": "A"
-          },
-          {
-            "expr": "histogram_quantile(0.95, rate(http_request_duration_seconds_bucket{job=\"epic-rag-agent\"}[5m]))",
-            "legendFormat": "p95",
-            "refId": "B"
-          },
-          {
-            "expr": "histogram_quantile(0.99, rate(http_request_duration_seconds_bucket{job=\"epic-rag-agent\"}[5m]))",
-            "legendFormat": "p99",
-            "refId": "C"
-          }
-        ],
-        "yaxes": [
-          {"format": "s", "label": "Latency"},
-          {"format": "short"}
-        ]
-      },
-      {
-        "id": 3,
-        "title": "Vector Search Rate",
-        "type": "graph",
-        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
-        "targets": [
-          {
-            "expr": "rate(vector_search_requests_total{job=\"epic-rag-agent\"}[5m])",
-            "legendFormat": "Searches/sec",
-            "refId": "A"
-          },
-          {
-            "expr": "rate(vector_search_failures_total{job=\"epic-rag-agent\"}[5m])",
-            "legendFormat": "Failures/sec",
-            "refId": "B"
-          }
-        ],
-        "yaxes": [
-          {"format": "ops", "label": "Searches/sec"},
-          {"format": "short"}
-        ]
-      },
-      {
-        "id": 4,
-        "title": "Vector Search Latency",
-        "type": "graph",
-        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
-        "targets": [
-          {
-            "expr": "histogram_quantile(0.50, rate(vector_search_duration_seconds_bucket{job=\"epic-rag-agent\"}[5m]))",
-            "legendFormat": "p50",
-            "refId": "A"
-          },
-          {
-            "expr": "histogram_quantile(0.95, rate(vector_search_duration_seconds_bucket{job=\"epic-rag-agent\"}[5m]))",
-            "legendFormat": "p95",
-            "refId": "B"
-          },
-          {
-            "expr": "histogram_quantile(0.99, rate(vector_search_duration_seconds_bucket{job=\"epic-rag-agent\"}[5m]))",
-            "legendFormat": "p99",
-            "refId": "C"
-          }
-        ],
-        "yaxes": [
-          {"format": "s", "label": "Search Latency"},
-          {"format": "short"}
-        ],
-        "alert": {
-          "conditions": [
-            {
-              "evaluator": {"type": "gt", "params": [0.5]},
-              "query": {"params": ["B", "5m", "now"]}
-            }
-          ],
-          "name": "High Search Latency Alert"
-        }
-      },
-      {
-        "id": 5,
-        "title": "Search Results Quality",
-        "type": "graph",
-        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16},
-        "targets": [
-          {
-            "expr": "avg(search_results_count{job=\"epic-rag-agent\"})",
-            "legendFormat": "Avg Results/Query",
-            "refId": "A"
-          },
-          {
-            "expr": "avg(search_results_relevance_score{job=\"epic-rag-agent\"})",
-            "legendFormat": "Avg Relevance Score",
-            "refId": "B"
-          }
-        ],
-        "yaxes": [
-          {"format": "short", "label": "Count"},
-          {"format": "short", "label": "Score"}
-        ]
-      },
-      {
-        "id": 6,
-        "title": "RAG Context Stats",
-        "type": "graph",
-        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16},
-        "targets": [
-          {
-            "expr": "avg(rag_context_length_tokens{job=\"epic-rag-agent\"})",
-            "legendFormat": "Avg Context Length (tokens)",
-            "refId": "A"
-          },
-          {
-            "expr": "histogram_quantile(0.95, rate(rag_context_length_tokens_bucket{job=\"epic-rag-agent\"}[5m]))",
-            "legendFormat": "p95 Context Length",
-            "refId": "B"
-          }
-        ],
-        "yaxes": [
-          {"format": "short", "label": "Tokens"},
-          {"format": "short"}
-        ]
-      },
-      {
-        "id": 7,
-        "title": "LLM API Calls",
-        "type": "graph",
-        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 24},
-        "targets": [
-          {
-            "expr": "rate(llm_api_calls_total{job=\"epic-rag-agent\"}[5m])",
-            "legendFormat": "API Calls/sec",
-            "refId": "A"
-          },
-          {
-            "expr": "rate(llm_api_errors_total{job=\"epic-rag-agent\"}[5m])",
-            "legendFormat": "API Errors/sec",
-            "refId": "B"
-          }
-        ],
-        "yaxes": [
-          {"format": "ops", "label": "Calls/sec"},
-          {"format": "short"}
-        ]
-      },
-      {
-        "id": 8,
-        "title": "LLM Response Time",
-        "type": "graph",
-        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 24},
-        "targets": [
-          {
-            "expr": "histogram_quantile(0.50, rate(llm_response_duration_seconds_bucket{job=\"epic-rag-agent\"}[5m]))",
-            "legendFormat": "p50",
-            "refId": "A"
-          },
-          {
-            "expr": "histogram_quantile(0.95, rate(llm_response_duration_seconds_bucket{job=\"epic-rag-agent\"}[5m]))",
-            "legendFormat": "p95",
-            "refId": "B"
-          },
-          {
-            "expr": "histogram_quantile(0.99, rate(llm_response_duration_seconds_bucket{job=\"epic-rag-agent\"}[5m]))",
-            "legendFormat": "p99",
-            "refId": "C"
-          }
-        ],
-        "yaxes": [
-          {"format": "s", "label": "LLM Latency"},
-          {"format": "short"}
-        ]
-      },
-      {
-        "id": 9,
-        "title": "Cache Hit Rate",
-        "type": "graph",
-        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 32},
-        "targets": [
-          {
-            "expr": "(rate(cache_hits_total{job=\"epic-rag-agent\"}[5m]) / (rate(cache_hits_total{job=\"epic-rag-agent\"}[5m]) + rate(cache_misses_total{job=\"epic-rag-agent\"}[5m]))) * 100",
-            "legendFormat": "Cache Hit Rate %",
-            "refId": "A"
-          }
-        ],
-        "yaxes": [
-          {"format": "percent", "label": "Hit Rate %", "min": 0, "max": 100},
-          {"format": "short"}
-        ]
-      },
-      {
-        "id": 10,
-        "title": "Token Usage",
-        "type": "graph",
-        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 32},
-        "targets": [
-          {
-            "expr": "rate(llm_tokens_input_total{job=\"epic-rag-agent\"}[5m])",
-            "legendFormat": "Input Tokens/sec",
-            "refId": "A"
-          },
-          {
-            "expr": "rate(llm_tokens_output_total{job=\"epic-rag-agent\"}[5m])",
-            "legendFormat": "Output Tokens/sec",
-            "refId": "B"
-          }
-        ],
-        "yaxes": [
-          {"format": "short", "label": "Tokens/sec"},
-          {"format": "short"}
-        ]
-      },
-      {
-        "id": 11,
-        "title": "CPU & Memory",
-        "type": "graph",
-        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 40},
-        "targets": [
-          {
-            "expr": "rate(process_cpu_seconds_total{job=\"epic-rag-agent\"}[5m]) * 100",
-            "legendFormat": "CPU %",
-            "refId": "A"
-          },
-          {
-            "expr": "process_resident_memory_bytes{job=\"epic-rag-agent\"} / 1024 / 1024",
-            "legendFormat": "Memory (MB)",
-            "refId": "B"
-          }
-        ],
-        "yaxes": [
-          {"format": "percent", "label": "CPU %"},
-          {"format": "decmbytes", "label": "Memory"}
-        ]
-      },
-      {
-        "id": 12,
-        "title": "User Satisfaction (if tracked)",
-        "type": "gauge",
-        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 40},
-        "targets": [
-          {
-            "expr": "avg(user_feedback_score{job=\"epic-rag-agent\"})",
-            "refId": "A"
-          }
-        ],
-        "options": {
-          "showThresholdLabels": false,
-          "showThresholdMarkers": true
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, rate(http_request_duration_seconds_bucket{job=\"epic-rag-agent\"}[5m]))",
+          "legendFormat": "p50",
+          "refId": "A"
         },
-        "fieldConfig": {
-          "defaults": {
-            "unit": "short",
-            "min": 0,
-            "max": 5,
-            "thresholds": {
-              "mode": "absolute",
-              "steps": [
-                {"value": 0, "color": "red"},
-                {"value": 3, "color": "yellow"},
-                {"value": 4, "color": "green"}
+        {
+          "expr": "histogram_quantile(0.95, rate(http_request_duration_seconds_bucket{job=\"epic-rag-agent\"}[5m]))",
+          "legendFormat": "p95",
+          "refId": "B"
+        },
+        {
+          "expr": "histogram_quantile(0.99, rate(http_request_duration_seconds_bucket{job=\"epic-rag-agent\"}[5m]))",
+          "legendFormat": "p99",
+          "refId": "C"
+        }
+      ],
+      "yaxes": [
+        {
+          "format": "s",
+          "label": "Latency"
+        },
+        {
+          "format": "short"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Vector Search Rate",
+      "type": "graph",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "targets": [
+        {
+          "expr": "rate(vector_search_requests_total{job=\"epic-rag-agent\"}[5m])",
+          "legendFormat": "Searches/sec",
+          "refId": "A"
+        },
+        {
+          "expr": "rate(vector_search_failures_total{job=\"epic-rag-agent\"}[5m])",
+          "legendFormat": "Failures/sec",
+          "refId": "B"
+        }
+      ],
+      "yaxes": [
+        {
+          "format": "ops",
+          "label": "Searches/sec"
+        },
+        {
+          "format": "short"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Vector Search Latency",
+      "type": "graph",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, rate(vector_search_duration_seconds_bucket{job=\"epic-rag-agent\"}[5m]))",
+          "legendFormat": "p50",
+          "refId": "A"
+        },
+        {
+          "expr": "histogram_quantile(0.95, rate(vector_search_duration_seconds_bucket{job=\"epic-rag-agent\"}[5m]))",
+          "legendFormat": "p95",
+          "refId": "B"
+        },
+        {
+          "expr": "histogram_quantile(0.99, rate(vector_search_duration_seconds_bucket{job=\"epic-rag-agent\"}[5m]))",
+          "legendFormat": "p99",
+          "refId": "C"
+        }
+      ],
+      "yaxes": [
+        {
+          "format": "s",
+          "label": "Search Latency"
+        },
+        {
+          "format": "short"
+        }
+      ],
+      "alert": {
+        "conditions": [
+          {
+            "evaluator": {
+              "type": "gt",
+              "params": [
+                0.5
+              ]
+            },
+            "query": {
+              "params": [
+                "B",
+                "5m",
+                "now"
               ]
             }
           }
-        }
-      },
-      {
-        "id": 13,
-        "title": "Queries/min",
-        "type": "stat",
-        "gridPos": {"h": 4, "w": 6, "x": 0, "y": 48},
-        "targets": [
-          {
-            "expr": "sum(rate(query_requests_total{job=\"epic-rag-agent\"}[5m])) * 60",
-            "refId": "A"
-          }
         ],
-        "options": {
-          "graphMode": "area",
-          "colorMode": "value"
-        },
-        "fieldConfig": {
-          "defaults": {
-            "unit": "reqpm",
-            "decimals": 1
-          }
-        }
+        "name": "High Search Latency Alert"
+      }
+    },
+    {
+      "id": 5,
+      "title": "Search Results Quality",
+      "type": "graph",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
       },
-      {
-        "id": 14,
-        "title": "Avg Response Time",
-        "type": "stat",
-        "gridPos": {"h": 4, "w": 6, "x": 6, "y": 48},
-        "targets": [
-          {
-            "expr": "rate(http_request_duration_seconds_sum{job=\"epic-rag-agent\"}[5m]) / rate(http_request_duration_seconds_count{job=\"epic-rag-agent\"}[5m])",
-            "refId": "A"
-          }
-        ],
-        "options": {
-          "graphMode": "area",
-          "colorMode": "value"
+      "targets": [
+        {
+          "expr": "avg(search_results_count{job=\"epic-rag-agent\"})",
+          "legendFormat": "Avg Results/Query",
+          "refId": "A"
         },
-        "fieldConfig": {
-          "defaults": {
-            "unit": "s",
-            "decimals": 2
-          }
+        {
+          "expr": "avg(search_results_relevance_score{job=\"epic-rag-agent\"})",
+          "legendFormat": "Avg Relevance Score",
+          "refId": "B"
         }
-      },
-      {
-        "id": 15,
-        "title": "Search Success Rate",
-        "type": "stat",
-        "gridPos": {"h": 4, "w": 6, "x": 12, "y": 48},
-        "targets": [
-          {
-            "expr": "((rate(vector_search_requests_total{job=\"epic-rag-agent\"}[5m]) - rate(vector_search_failures_total{job=\"epic-rag-agent\"}[5m])) / rate(vector_search_requests_total{job=\"epic-rag-agent\"}[5m])) * 100",
-            "refId": "A"
-          }
-        ],
-        "options": {
-          "graphMode": "area",
-          "colorMode": "value"
+      ],
+      "yaxes": [
+        {
+          "format": "short",
+          "label": "Count"
         },
-        "fieldConfig": {
-          "defaults": {
-            "unit": "percent",
-            "decimals": 2,
-            "thresholds": {
-              "mode": "absolute",
-              "steps": [
-                {"value": 0, "color": "red"},
-                {"value": 95, "color": "yellow"},
-                {"value": 99, "color": "green"}
-              ]
-            }
-          }
+        {
+          "format": "short",
+          "label": "Score"
         }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "RAG Context Stats",
+      "type": "graph",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
       },
-      {
-        "id": 16,
-        "title": "Cache Hit Rate",
-        "type": "stat",
-        "gridPos": {"h": 4, "w": 6, "x": 18, "y": 48},
-        "targets": [
-          {
-            "expr": "(rate(cache_hits_total{job=\"epic-rag-agent\"}[5m]) / (rate(cache_hits_total{job=\"epic-rag-agent\"}[5m]) + rate(cache_misses_total{job=\"epic-rag-agent\"}[5m]))) * 100",
-            "refId": "A"
-          }
-        ],
-        "options": {
-          "graphMode": "area",
-          "colorMode": "value"
+      "targets": [
+        {
+          "expr": "avg(rag_context_length_tokens{job=\"epic-rag-agent\"})",
+          "legendFormat": "Avg Context Length (tokens)",
+          "refId": "A"
         },
-        "fieldConfig": {
-          "defaults": {
-            "unit": "percent",
-            "decimals": 1,
-            "thresholds": {
-              "mode": "absolute",
-              "steps": [
-                {"value": 0, "color": "red"},
-                {"value": 50, "color": "yellow"},
-                {"value": 80, "color": "green"}
-              ]
-            }
+        {
+          "expr": "histogram_quantile(0.95, rate(rag_context_length_tokens_bucket{job=\"epic-rag-agent\"}[5m]))",
+          "legendFormat": "p95 Context Length",
+          "refId": "B"
+        }
+      ],
+      "yaxes": [
+        {
+          "format": "short",
+          "label": "Tokens"
+        },
+        {
+          "format": "short"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "LLM API Calls",
+      "type": "graph",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 24
+      },
+      "targets": [
+        {
+          "expr": "rate(llm_api_calls_total{job=\"epic-rag-agent\"}[5m])",
+          "legendFormat": "API Calls/sec",
+          "refId": "A"
+        },
+        {
+          "expr": "rate(llm_api_errors_total{job=\"epic-rag-agent\"}[5m])",
+          "legendFormat": "API Errors/sec",
+          "refId": "B"
+        }
+      ],
+      "yaxes": [
+        {
+          "format": "ops",
+          "label": "Calls/sec"
+        },
+        {
+          "format": "short"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "LLM Response Time",
+      "type": "graph",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 24
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, rate(llm_response_duration_seconds_bucket{job=\"epic-rag-agent\"}[5m]))",
+          "legendFormat": "p50",
+          "refId": "A"
+        },
+        {
+          "expr": "histogram_quantile(0.95, rate(llm_response_duration_seconds_bucket{job=\"epic-rag-agent\"}[5m]))",
+          "legendFormat": "p95",
+          "refId": "B"
+        },
+        {
+          "expr": "histogram_quantile(0.99, rate(llm_response_duration_seconds_bucket{job=\"epic-rag-agent\"}[5m]))",
+          "legendFormat": "p99",
+          "refId": "C"
+        }
+      ],
+      "yaxes": [
+        {
+          "format": "s",
+          "label": "LLM Latency"
+        },
+        {
+          "format": "short"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Cache Hit Rate",
+      "type": "graph",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 32
+      },
+      "targets": [
+        {
+          "expr": "(rate(cache_hits_total{job=\"epic-rag-agent\"}[5m]) / (rate(cache_hits_total{job=\"epic-rag-agent\"}[5m]) + rate(cache_misses_total{job=\"epic-rag-agent\"}[5m]))) * 100",
+          "legendFormat": "Cache Hit Rate %",
+          "refId": "A"
+        }
+      ],
+      "yaxes": [
+        {
+          "format": "percent",
+          "label": "Hit Rate %",
+          "min": 0,
+          "max": 100
+        },
+        {
+          "format": "short"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "title": "Token Usage",
+      "type": "graph",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 32
+      },
+      "targets": [
+        {
+          "expr": "rate(llm_tokens_input_total{job=\"epic-rag-agent\"}[5m])",
+          "legendFormat": "Input Tokens/sec",
+          "refId": "A"
+        },
+        {
+          "expr": "rate(llm_tokens_output_total{job=\"epic-rag-agent\"}[5m])",
+          "legendFormat": "Output Tokens/sec",
+          "refId": "B"
+        }
+      ],
+      "yaxes": [
+        {
+          "format": "short",
+          "label": "Tokens/sec"
+        },
+        {
+          "format": "short"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "title": "CPU & Memory",
+      "type": "graph",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 40
+      },
+      "targets": [
+        {
+          "expr": "rate(process_cpu_seconds_total{job=\"epic-rag-agent\"}[5m]) * 100",
+          "legendFormat": "CPU %",
+          "refId": "A"
+        },
+        {
+          "expr": "process_resident_memory_bytes{job=\"epic-rag-agent\"} / 1024 / 1024",
+          "legendFormat": "Memory (MB)",
+          "refId": "B"
+        }
+      ],
+      "yaxes": [
+        {
+          "format": "percent",
+          "label": "CPU %"
+        },
+        {
+          "format": "decmbytes",
+          "label": "Memory"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "title": "User Satisfaction (if tracked)",
+      "type": "gauge",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 40
+      },
+      "targets": [
+        {
+          "expr": "avg(user_feedback_score{job=\"epic-rag-agent\"})",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "max": 5,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": 0,
+                "color": "red"
+              },
+              {
+                "value": 3,
+                "color": "yellow"
+              },
+              {
+                "value": 4,
+                "color": "green"
+              }
+            ]
           }
         }
       }
-    ],
-    "templating": {
-      "list": [
+    },
+    {
+      "id": 13,
+      "title": "Queries/min",
+      "type": "stat",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 48
+      },
+      "targets": [
         {
-          "name": "datasource",
-          "type": "datasource",
-          "query": "prometheus",
-          "current": {
-            "text": "Prometheus",
-            "value": "Prometheus"
+          "expr": "sum(rate(query_requests_total{job=\"epic-rag-agent\"}[5m])) * 60",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "graphMode": "area",
+        "colorMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqpm",
+          "decimals": 1
+        }
+      }
+    },
+    {
+      "id": 14,
+      "title": "Avg Response Time",
+      "type": "stat",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 48
+      },
+      "targets": [
+        {
+          "expr": "rate(http_request_duration_seconds_sum{job=\"epic-rag-agent\"}[5m]) / rate(http_request_duration_seconds_count{job=\"epic-rag-agent\"}[5m])",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "graphMode": "area",
+        "colorMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 2
+        }
+      }
+    },
+    {
+      "id": 15,
+      "title": "Search Success Rate",
+      "type": "stat",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 12,
+        "y": 48
+      },
+      "targets": [
+        {
+          "expr": "((rate(vector_search_requests_total{job=\"epic-rag-agent\"}[5m]) - rate(vector_search_failures_total{job=\"epic-rag-agent\"}[5m])) / rate(vector_search_requests_total{job=\"epic-rag-agent\"}[5m])) * 100",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "graphMode": "area",
+        "colorMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": 0,
+                "color": "red"
+              },
+              {
+                "value": 95,
+                "color": "yellow"
+              },
+              {
+                "value": 99,
+                "color": "green"
+              }
+            ]
           }
         }
-      ]
+      }
     },
-    "annotations": {
-      "list": [
+    {
+      "id": 16,
+      "title": "Cache Hit Rate",
+      "type": "stat",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 18,
+        "y": 48
+      },
+      "targets": [
         {
-          "datasource": "Prometheus",
-          "enable": true,
-          "expr": "ALERTS{job=\"epic-rag-agent\", alertstate=\"firing\"}",
-          "iconColor": "red",
-          "name": "Alerts",
-          "step": "60s",
-          "tagKeys": "alertname,severity",
-          "textFormat": "{{alertname}}",
-          "titleFormat": "Alert"
+          "expr": "(rate(cache_hits_total{job=\"epic-rag-agent\"}[5m]) / (rate(cache_hits_total{job=\"epic-rag-agent\"}[5m]) + rate(cache_misses_total{job=\"epic-rag-agent\"}[5m]))) * 100",
+          "refId": "A"
         }
-      ]
+      ],
+      "options": {
+        "graphMode": "area",
+        "colorMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": 0,
+                "color": "red"
+              },
+              {
+                "value": 50,
+                "color": "yellow"
+              },
+              {
+                "value": 80,
+                "color": "green"
+              }
+            ]
+          }
+        }
+      }
     }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "type": "datasource",
+        "query": "prometheus",
+        "current": {
+          "text": "Prometheus",
+          "value": "Prometheus"
+        }
+      }
+    ]
+  },
+  "annotations": {
+    "list": [
+      {
+        "datasource": "Prometheus",
+        "enable": true,
+        "expr": "ALERTS{job=\"epic-rag-agent\", alertstate=\"firing\"}",
+        "iconColor": "red",
+        "name": "Alerts",
+        "step": "60s",
+        "tagKeys": "alertname,severity",
+        "textFormat": "{{alertname}}",
+        "titleFormat": "Alert"
+      }
+    ]
   }
 }
-
