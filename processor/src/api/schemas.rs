@@ -127,7 +127,7 @@ mod tests {
         let json = r#"{
             "filename": "test.txt",
             "file_content": "VGVzdCBjb250ZW50",
-            "chunking_strategy": "FixedSize",
+            "chunking_strategy": "fixed_size",
             "max_tokens": 256,
             "overlap": 50
         }"#;
