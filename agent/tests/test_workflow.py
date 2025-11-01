@@ -1,7 +1,7 @@
 """Tests for LangGraph RAG workflow."""
 
 import pytest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from src.workflows import RAGWorkflow
 from src.models.schemas import Document
@@ -11,12 +11,20 @@ class TestRAGWorkflow:
     """Tests for RAG workflow orchestration."""
 
     @pytest.fixture
-    def workflow(self, mock_es_connector, mock_qdrant_connector, mock_openai_api_key):
+    def mock_llm_provider(self):
+        """Mock LLM provider."""
+        provider = MagicMock()
+        provider.generate = AsyncMock(return_value="This is a test LLM response.")
+        provider.generate_stream = AsyncMock()
+        return provider
+
+    @pytest.fixture
+    def workflow(self, mock_es_connector, mock_qdrant_connector, mock_llm_provider):
         """Create RAG workflow instance."""
         return RAGWorkflow(
             es_connector=mock_es_connector,
             qdrant_connector=mock_qdrant_connector,
-            openai_api_key=mock_openai_api_key,
+            llm_provider=mock_llm_provider,
             top_k=10,
             bm25_weight=0.5,
             vector_weight=0.5,
