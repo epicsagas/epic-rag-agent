@@ -1,5 +1,7 @@
 """Application configuration management using Pydantic Settings."""
 
+from typing import Optional
+
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -13,10 +15,44 @@ class Settings(BaseSettings):
         case_sensitive=False,
     )
 
-    # LLM Configuration
-    openai_api_key: str = Field(
-        default="sk-test-key-for-testing",
+    # LLM Provider Configuration
+    llm_provider: str = Field(
+        default="openai",
+        description="LLM provider: openai, gemini, ollama, lmstudio",
+    )
+    llm_model: Optional[str] = Field(
+        default=None,
+        description="Model name (provider-specific default if not set)",
+    )
+    llm_temperature: float = Field(
+        default=0.7,
+        description="Sampling temperature",
+        ge=0.0,
+        le=2.0,
+    )
+
+    # OpenAI Configuration
+    openai_api_key: Optional[str] = Field(
+        default=None,
         description="OpenAI API key for LLM calls",
+    )
+
+    # Gemini Configuration
+    gemini_api_key: Optional[str] = Field(
+        default=None,
+        description="Google Gemini API key",
+    )
+
+    # Ollama Configuration
+    ollama_base_url: str = Field(
+        default="http://localhost:11434",
+        description="Ollama server URL",
+    )
+
+    # LMStudio Configuration
+    lmstudio_base_url: str = Field(
+        default="http://localhost:1234/v1",
+        description="LMStudio server URL",
     )
 
     # Search Infrastructure
@@ -58,6 +94,43 @@ class Settings(BaseSettings):
         ge=0.0,
         le=1.0,
     )
+
+    def get_llm_config(self) -> dict:
+        """Get LLM configuration based on selected provider.
+
+        Returns:
+            Dictionary with provider-specific configuration
+
+        Raises:
+            ValueError: If required configuration is missing
+        """
+        provider = self.llm_provider.lower()
+
+        config = {
+            "model": self.llm_model,
+            "temperature": self.llm_temperature,
+        }
+
+        if provider == "openai":
+            if not self.openai_api_key:
+                raise ValueError("OPENAI_API_KEY is required for OpenAI provider")
+            config["api_key"] = self.openai_api_key
+
+        elif provider == "gemini":
+            if not self.gemini_api_key:
+                raise ValueError("GEMINI_API_KEY is required for Gemini provider")
+            config["api_key"] = self.gemini_api_key
+
+        elif provider == "ollama":
+            config["base_url"] = self.ollama_base_url
+
+        elif provider == "lmstudio":
+            config["base_url"] = self.lmstudio_base_url
+
+        else:
+            raise ValueError(f"Unsupported LLM provider: {provider}")
+
+        return config
 
 
 # Global settings instance

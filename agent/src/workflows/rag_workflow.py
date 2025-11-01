@@ -5,17 +5,17 @@ import time
 from typing import List, TypedDict
 
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_openai import ChatOpenAI
-from langgraph.graph import StateGraph, END
+from langgraph.graph import END, StateGraph
 
 from ..connectors import ElasticsearchConnector, QdrantConnector
+from ..llm import BaseLLMProvider, LLMFactory
 from ..metrics import (
     llm_api_calls_total,
     llm_api_duration_seconds,
     llm_api_errors_total,
+    query_errors_total,
     query_processing_duration_seconds,
     query_success_total,
-    query_errors_total,
     search_duration_seconds,
     search_operations_total,
     search_results_count,
@@ -45,7 +45,7 @@ class RAGWorkflow:
         self,
         es_connector: ElasticsearchConnector,
         qdrant_connector: QdrantConnector,
-        openai_api_key: str,
+        llm_provider: BaseLLMProvider,
         top_k: int = 10,
         bm25_weight: float = 0.5,
         vector_weight: float = 0.5,
@@ -55,21 +55,23 @@ class RAGWorkflow:
         Args:
             es_connector: Elasticsearch connector instance
             qdrant_connector: Qdrant connector instance
-            openai_api_key: OpenAI API key for LLM calls
+            llm_provider: LLM provider instance (created by LLMFactory)
             top_k: Number of results to retrieve from each search
             bm25_weight: Weight for BM25 scores in hybrid fusion
             vector_weight: Weight for vector scores in hybrid fusion
         """
         self.es_connector = es_connector
         self.qdrant_connector = qdrant_connector
-        self.llm = ChatOpenAI(
-            model="gpt-4-turbo-preview",
-            temperature=0.7,
-            openai_api_key=openai_api_key,
-        )
+        self.llm_provider = llm_provider
+        self.llm = llm_provider.client
         self.top_k = top_k
         self.bm25_weight = bm25_weight
         self.vector_weight = vector_weight
+
+        logger.info(
+            f"RAG workflow initialized with {llm_provider.provider_name} "
+            f"(model: {llm_provider.model})"
+        )
 
         # Build workflow graph
         self.graph = self._build_graph()
@@ -253,7 +255,9 @@ Cite document numbers [Document N] when referencing specific information."""
 
             # Record LLM API call
             llm_start = time.time()
-            llm_api_calls_total.labels(provider="openai", model="gpt-4-turbo-preview").inc()
+            llm_api_calls_total.labels(
+                provider=self.llm_provider.provider_name, model=self.llm_provider.model
+            ).inc()
 
             # Generate response
             response = await self.llm.ainvoke(messages)
@@ -262,7 +266,7 @@ Cite document numbers [Document N] when referencing specific information."""
             # Record LLM metrics
             llm_duration = time.time() - llm_start
             llm_api_duration_seconds.labels(
-                provider="openai", model="gpt-4-turbo-preview"
+                provider=self.llm_provider.provider_name, model=self.llm_provider.model
             ).observe(llm_duration)
 
             logger.info("LLM response generated successfully")
@@ -275,7 +279,7 @@ Cite document numbers [Document N] when referencing specific information."""
         except Exception as e:
             logger.error(f"Generate node failed: {e}")
             llm_api_errors_total.labels(
-                provider="openai", error_type=type(e).__name__
+                provider=self.llm_provider.provider_name, error_type=type(e).__name__
             ).inc()
             workflow_step_errors_total.labels(
                 step_name="generate", error_type=type(e).__name__

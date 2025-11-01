@@ -11,6 +11,7 @@ from prometheus_fastapi_instrumentator import Instrumentator
 from . import __version__
 from .config.settings import settings
 from .connectors import ElasticsearchConnector, QdrantConnector
+from .llm import LLMFactory
 from .models.schemas import HealthResponse, QueryRequest, QueryResponse
 from .workflows import RAGWorkflow
 
@@ -40,10 +41,23 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         url=settings.elasticsearch_url,
         index_name=settings.elasticsearch_index,
     )
+
+    # Get LLM configuration based on selected provider
+    llm_config = settings.get_llm_config()
+    logger.info(f"Using LLM provider: {settings.llm_provider}")
+
+    # For Qdrant, use the appropriate API key based on provider
+    # Qdrant only uses OpenAI API key for embedding generation
+    qdrant_api_key = settings.openai_api_key
+    if settings.llm_provider.lower() == "openai":
+        qdrant_api_key = settings.openai_api_key
+    elif qdrant_api_key is None:
+        logger.warning("No OpenAI API key provided for Qdrant embeddings")
+
     qdrant_connector = QdrantConnector(
         url=settings.qdrant_url,
         collection_name=settings.qdrant_collection,
-        api_key=settings.openai_api_key,
+        api_key=qdrant_api_key,
     )
 
     # Connect to services
@@ -56,11 +70,25 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         logger.error(f"Failed to connect to services: {e}")
         raise
 
+    # Create LLM provider instance
+    try:
+        llm_provider = LLMFactory.create(
+            provider=settings.llm_provider,
+            **llm_config,
+        )
+        logger.info(
+            f"LLM provider initialized: {llm_provider.provider_name} "
+            f"(model: {llm_provider.model})"
+        )
+    except Exception as e:
+        logger.error(f"Failed to initialize LLM provider: {e}")
+        raise
+
     # Initialize RAG workflow
     rag_workflow = RAGWorkflow(
         es_connector=es_connector,
         qdrant_connector=qdrant_connector,
-        openai_api_key=settings.openai_api_key,
+        llm_provider=llm_provider,
         top_k=settings.top_k_results,
         bm25_weight=settings.hybrid_search_weight_bm25,
         vector_weight=settings.hybrid_search_weight_vector,

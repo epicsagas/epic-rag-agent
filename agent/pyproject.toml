@@ -11,6 +11,8 @@ python = "^3.11"
 # LLM Orchestration
 langchain = "^0.1.0"
 langchain-openai = "^0.0.5"
+langchain-google-genai = "^0.0.11"
+langchain-community = "^0.0.20"
 langgraph = "^0.0.40"
 # Search Infrastructure
 elasticsearch = "^8.11.0"
@@ -25,6 +27,9 @@ python-dotenv = "^1.0.0"
 httpx = "^0.25.2"
 # Monitoring
 prometheus-fastapi-instrumentator = "^6.1.0"
+# Additional LLM Providers
+google-generativeai = "^0.3.0"
+ollama = "^0.1.0"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^7.4.3"
