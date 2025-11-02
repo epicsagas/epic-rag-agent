@@ -6,9 +6,9 @@ from typing import Any, Dict
 from langchain_core.language_models.chat_models import BaseChatModel
 
 try:
-    from langchain_community.chat_models import ChatGoogleGenerativeAI
+    from langchain_google_genai import ChatGoogleGenerativeAI
 except ImportError:
-    # Fallback: Gemini via OpenAI-compatible API is not available
+    # Fallback: Gemini is not available
     ChatGoogleGenerativeAI = None  # type: ignore
 
 from .base import BaseLLMProvider

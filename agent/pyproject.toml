@@ -12,6 +12,7 @@ python = "^3.11"
 langchain = "^0.2.0"
 langchain-openai = "^0.1.0"
 langchain-community = "^0.2.0"
+langchain-google-genai = "^1.0.0"
 langgraph = "^0.1.0"
 # Search Infrastructure
 elasticsearch = "^8.11.0"
