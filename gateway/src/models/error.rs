@@ -27,6 +27,15 @@ pub enum AppError {
 
     #[error("Service unavailable: {0}")]
     ServiceUnavailable(String),
+
+    #[error("Not found: {0}")]
+    NotFound(String),
+
+    #[error("Forbidden")]
+    Forbidden,
+
+    #[error("Database error: {0}")]
+    DatabaseError(String),
 }
 
 impl IntoResponse for AppError {
@@ -41,6 +50,9 @@ impl IntoResponse for AppError {
             ),
             AppError::InternalError(msg) => (StatusCode::INTERNAL_SERVER_ERROR, msg),
             AppError::ServiceUnavailable(msg) => (StatusCode::SERVICE_UNAVAILABLE, msg),
+            AppError::NotFound(msg) => (StatusCode::NOT_FOUND, msg),
+            AppError::Forbidden => (StatusCode::FORBIDDEN, "Forbidden".to_string()),
+            AppError::DatabaseError(msg) => (StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {}", msg)),
         };
 
         let body = Json(json!({
@@ -67,5 +79,14 @@ impl From<reqwest::Error> for AppError {
 impl From<jsonwebtoken::errors::Error> for AppError {
     fn from(err: jsonwebtoken::errors::Error) -> Self {
         AppError::AuthError(err.to_string())
+    }
+}
+
+impl From<sqlx::Error> for AppError {
+    fn from(err: sqlx::Error) -> Self {
+        match err {
+            sqlx::Error::RowNotFound => AppError::NotFound("Resource not found".to_string()),
+            _ => AppError::DatabaseError(err.to_string()),
+        }
     }
 }

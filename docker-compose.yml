@@ -37,7 +37,7 @@ services:
       - epic-rag-network
     restart: unless-stopped
 
-  # Rust API Gateway (Phase 2)
+  # Rust API Gateway (Phase 2 + Phase 5)
   gateway:
     build:
       context: ./gateway
@@ -49,6 +49,7 @@ services:
       - GATEWAY_HOST=0.0.0.0
       - GATEWAY_PORT=8080
       - PYTHON_AGENT_URL=http://agent:8000
+      - DATABASE_URL=postgres://rag_user:${POSTGRES_PASSWORD:-changeme}@postgres:5432/epic_rag
       - JWT_SECRET=${JWT_SECRET:-change-this-secret-in-production}
       - JWT_EXPIRATION_HOURS=24
       - RATE_LIMIT_RPM=60
@@ -58,6 +59,8 @@ services:
     depends_on:
       agent:
         condition: service_started
+      postgres:
+        condition: service_healthy
     networks:
       - epic-rag-network
     restart: unless-stopped
@@ -134,6 +137,28 @@ services:
       - epic-rag-network
     restart: unless-stopped
 
+  # PostgreSQL (Conversations & Documents Metadata - Phase 5)
+  postgres:
+    image: postgres:16-alpine
+    container_name: epic-rag-postgres
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    environment:
+      - POSTGRES_DB=epic_rag
+      - POSTGRES_USER=rag_user
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-changeme}
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+      - ./gateway/migrations:/docker-entrypoint-initdb.d
+    networks:
+      - epic-rag-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rag_user -d epic_rag"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
   # Prometheus (Metrics Collection)
   prometheus:
     image: prom/prometheus:latest
@@ -192,6 +217,23 @@ services:
       - epic-rag-network
     depends_on:
       - prometheus
+    restart: unless-stopped
+
+  # React Frontend (Phase 5.2)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: epic-rag-frontend
+    ports:
+      - "${FRONTEND_PORT:-3001}:80"
+    environment:
+      - VITE_API_URL=http://localhost:8080
+      - VITE_WS_URL=ws://localhost:8080
+    depends_on:
+      - gateway
+    networks:
+      - epic-rag-network
     restart: unless-stopped
 
 networks:

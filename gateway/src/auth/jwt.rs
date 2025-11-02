@@ -1,3 +1,8 @@
+use axum::{
+    async_trait,
+    extract::FromRequestParts,
+    http::request::Parts,
+};
 use chrono::{Duration, Utc};
 use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation};
 use serde::{Deserialize, Serialize};
@@ -47,6 +52,23 @@ pub fn validate_token(token: &str, secret: &str) -> Result<Claims, AppError> {
     )
     .map(|data| data.claims)
     .map_err(|e| AppError::AuthError(format!("Invalid token: {}", e)))
+}
+
+/// Implement FromRequestParts for Claims to extract from request extensions
+#[async_trait]
+impl<S> FromRequestParts<S> for Claims
+where
+    S: Send + Sync,
+{
+    type Rejection = AppError;
+
+    async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
+        parts
+            .extensions
+            .get::<Claims>()
+            .cloned()
+            .ok_or_else(|| AppError::AuthError("Claims not found in request extensions".to_string()))
+    }
 }
 
 #[cfg(test)]

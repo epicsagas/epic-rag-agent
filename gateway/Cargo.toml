@@ -7,7 +7,7 @@ description = "High-performance API Gateway for Epic RAG Agent"
 
 [dependencies]
 # Web Framework
-axum = { version = "0.7", features = ["macros"] }
+axum = { version = "0.7", features = ["macros", "ws", "multipart"] }
 tokio = { version = "1.35", features = ["full"] }
 tower = { version = "0.4", features = ["util"] }
 tower-http = { version = "0.5", features = ["fs", "trace", "cors", "limit"] }
@@ -43,6 +43,14 @@ governor = "0.6"
 
 # Time
 chrono = { version = "0.4", features = ["serde"] }
+
+# Database
+sqlx = { version = "0.7", features = ["runtime-tokio-rustls", "postgres", "uuid", "chrono", "json"] }
+uuid = { version = "1.6", features = ["v4", "serde"] }
+
+# WebSocket
+futures = "0.3"
+tokio-stream = "0.1"
 
 [dev-dependencies]
 # Testing

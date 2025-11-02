@@ -29,7 +29,10 @@
       "mcp__serena__check_onboarding_performed",
       "mcp__serena__find_file",
       "Bash(cargo test:*)",
-      "Bash(poetry show:*)"
+      "Bash(poetry show:*)",
+      "mcp__morphllm-fast-apply__list_directory",
+      "mcp__morphllm-fast-apply__read_file",
+      "mcp__morphllm-fast-apply__create_directory"
     ],
     "deny": [],
     "ask": []
