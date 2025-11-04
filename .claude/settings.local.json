@@ -32,7 +32,12 @@
       "Bash(poetry show:*)",
       "mcp__morphllm-fast-apply__list_directory",
       "mcp__morphllm-fast-apply__read_file",
-      "mcp__morphllm-fast-apply__create_directory"
+      "mcp__morphllm-fast-apply__create_directory",
+      "Bash(docker stop:*)",
+      "Bash(docker rm:*)",
+      "Bash(docker ps:*)",
+      "Bash(curl:*)",
+      "Bash(docker exec:*)"
     ],
     "deny": [],
     "ask": []

@@ -219,22 +219,23 @@ services:
       - prometheus
     restart: unless-stopped
 
-  # React Frontend (Phase 5.2)
-  frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    container_name: epic-rag-frontend
-    ports:
-      - "${FRONTEND_PORT:-3001}:80"
-    environment:
-      - VITE_API_URL=http://localhost:8080
-      - VITE_WS_URL=ws://localhost:8080
-    depends_on:
-      - gateway
-    networks:
-      - epic-rag-network
-    restart: unless-stopped
+  # React Frontend (Phase 5.2 - TODO: Not yet implemented)
+  # Uncomment when frontend is ready
+  # frontend:
+  #   build:
+  #     context: ./frontend
+  #     dockerfile: Dockerfile
+  #   container_name: epic-rag-frontend
+  #   ports:
+  #     - "${FRONTEND_PORT:-3001}:80"
+  #   environment:
+  #     - VITE_API_URL=http://localhost:8080
+  #     - VITE_WS_URL=ws://localhost:8080
+  #   depends_on:
+  #     - gateway
+  #   networks:
+  #     - epic-rag-network
+  #   restart: unless-stopped
 
 networks:
   epic-rag-network:

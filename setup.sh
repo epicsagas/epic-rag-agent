@@ -72,8 +72,8 @@ check_command() {
     fi
 }
 
-REQUIRED_TOOLS=("docker" "docker-compose" "python3" "cargo" "psql")
-OPTIONAL_TOOLS=("poetry" "jq" "curl" "sqlx")
+REQUIRED_TOOLS=("docker" "docker-compose" "python3" "cargo")
+OPTIONAL_TOOLS=("poetry" "jq" "curl" "psql" "sqlx")
 
 log_info "필수 도구 확인 중..."
 MISSING_REQUIRED=0
@@ -93,9 +93,20 @@ if [ $MISSING_REQUIRED -eq 1 ]; then
     echo "  - Docker & Docker Compose: https://docs.docker.com/get-docker/"
     echo "  - Python 3.11+: https://www.python.org/downloads/"
     echo "  - Rust: curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh"
-    echo "  - PostgreSQL: https://www.postgresql.org/download/"
     exit 1
 fi
+
+log_info ""
+log_info "선택적 도구 설치 안내:"
+if ! command -v psql &> /dev/null; then
+    log_info "  - PostgreSQL CLI (psql): PostgreSQL 클라이언트로 DB 연결 테스트에 유용"
+    echo "    설치: https://www.postgresql.org/download/"
+fi
+if ! command -v sqlx &> /dev/null; then
+    log_info "  - SQLx CLI: 데이터베이스 마이그레이션 도구"
+    echo "    설치: cargo install sqlx-cli --features postgres"
+fi
+echo ""
 
 # 2. 환경 변수 설정
 log_step "[2/10] 환경 변수 설정"

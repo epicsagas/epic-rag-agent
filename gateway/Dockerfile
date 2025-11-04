@@ -25,9 +25,10 @@ RUN mkdir src && \
 RUN cargo build --release && \
     rm -rf src target/release/deps/epic*
 
-# Copy source code
+# Copy source code and migrations
 COPY src ./src
 COPY tests ./tests
+COPY migrations ./migrations
 
 # Build application
 RUN touch src/lib.rs src/main.rs && \
@@ -49,7 +50,8 @@ RUN apt-get update --allow-insecure-repositories || apt-get update && \
 # Copy binary from builder
 COPY --from=builder /app/target/release/epic-rag-gateway /app/epic-rag-gateway
 
-# Copy environment template
+# Copy migrations and environment template
+COPY --from=builder /app/migrations /app/migrations
 COPY .env.example /app/.env.example
 
 # Expose port
