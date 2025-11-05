@@ -37,7 +37,15 @@
       "Bash(docker rm:*)",
       "Bash(docker ps:*)",
       "Bash(curl:*)",
-      "Bash(docker exec:*)"
+      "Bash(docker exec:*)",
+      "mcp__serena__list_memories",
+      "mcp__morphllm-fast-apply__write_file",
+      "mcp__morphllm-fast-apply__tiny_edit_file",
+      "mcp__serena__activate_project",
+      "mcp__serena__read_file",
+      "mcp__serena__replace_regex",
+      "mcp__serena__search_for_pattern",
+      "Bash(docker-compose build:*)"
     ],
     "deny": [],
     "ask": []

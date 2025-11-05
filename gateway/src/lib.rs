@@ -19,3 +19,10 @@ pub struct AppState {
     pub agent_client: AgentClient,
     pub db_pool: PgPool,
 }
+
+impl AppState {
+    /// Alias for db_pool to support both naming conventions
+    pub fn db(&self) -> &PgPool {
+        &self.db_pool
+    }
+}

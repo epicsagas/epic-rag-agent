@@ -7,7 +7,7 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- ============================================================================
 -- CONVERSATIONS TABLE
 -- ============================================================================
-CREATE TABLE conversations (
+CREATE TABLE IF NOT EXISTS conversations (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     user_id VARCHAR(255) NOT NULL,
     title VARCHAR(500) NOT NULL,
@@ -17,14 +17,14 @@ CREATE TABLE conversations (
     is_archived BOOLEAN DEFAULT FALSE
 );
 
-CREATE INDEX idx_conversations_user_id ON conversations(user_id);
-CREATE INDEX idx_conversations_created_at ON conversations(created_at DESC);
-CREATE INDEX idx_conversations_updated_at ON conversations(updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_conversations_user_id ON conversations(user_id);
+CREATE INDEX IF NOT EXISTS idx_conversations_created_at ON conversations(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_conversations_updated_at ON conversations(updated_at DESC);
 
 -- ============================================================================
 -- MESSAGES TABLE
 -- ============================================================================
-CREATE TABLE messages (
+CREATE TABLE IF NOT EXISTS messages (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     conversation_id UUID NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
     role VARCHAR(20) NOT NULL CHECK (role IN ('user', 'assistant', 'system')),
@@ -33,13 +33,13 @@ CREATE TABLE messages (
     metadata JSONB
 );
 
-CREATE INDEX idx_messages_conversation_id ON messages(conversation_id);
-CREATE INDEX idx_messages_created_at ON messages(created_at);
+CREATE INDEX IF NOT EXISTS idx_messages_conversation_id ON messages(conversation_id);
+CREATE INDEX IF NOT EXISTS idx_messages_created_at ON messages(created_at);
 
 -- ============================================================================
 -- DOCUMENTS TABLE
 -- ============================================================================
-CREATE TABLE documents (
+CREATE TABLE IF NOT EXISTS documents (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     user_id VARCHAR(255) NOT NULL,
     title VARCHAR(500) NOT NULL,
@@ -54,15 +54,15 @@ CREATE TABLE documents (
     processing_config JSONB
 );
 
-CREATE INDEX idx_documents_user_id ON documents(user_id);
-CREATE INDEX idx_documents_status ON documents(status);
-CREATE INDEX idx_documents_upload_date ON documents(upload_date DESC);
-CREATE INDEX idx_documents_tags ON documents USING GIN(tags);
+CREATE INDEX IF NOT EXISTS idx_documents_user_id ON documents(user_id);
+CREATE INDEX IF NOT EXISTS idx_documents_status ON documents(status);
+CREATE INDEX IF NOT EXISTS idx_documents_upload_date ON documents(upload_date DESC);
+CREATE INDEX IF NOT EXISTS idx_documents_tags ON documents USING GIN(tags);
 
 -- ============================================================================
 -- USAGE_STATS TABLE (Time-series data)
 -- ============================================================================
-CREATE TABLE usage_stats (
+CREATE TABLE IF NOT EXISTS usage_stats (
     id BIGSERIAL PRIMARY KEY,
     timestamp TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     user_id VARCHAR(255),
@@ -72,14 +72,14 @@ CREATE TABLE usage_stats (
     metrics JSONB NOT NULL
 );
 
-CREATE INDEX idx_usage_stats_timestamp ON usage_stats(timestamp DESC);
-CREATE INDEX idx_usage_stats_user_id ON usage_stats(user_id);
-CREATE INDEX idx_usage_stats_event_type ON usage_stats(event_type);
+CREATE INDEX IF NOT EXISTS idx_usage_stats_timestamp ON usage_stats(timestamp DESC);
+CREATE INDEX IF NOT EXISTS idx_usage_stats_user_id ON usage_stats(user_id);
+CREATE INDEX IF NOT EXISTS idx_usage_stats_event_type ON usage_stats(event_type);
 
 -- ============================================================================
 -- QUALITY_METRICS TABLE
 -- ============================================================================
-CREATE TABLE quality_metrics (
+CREATE TABLE IF NOT EXISTS quality_metrics (
     id BIGSERIAL PRIMARY KEY,
     message_id UUID NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
     conversation_id UUID NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
@@ -93,9 +93,9 @@ CREATE TABLE quality_metrics (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
-CREATE INDEX idx_quality_metrics_message_id ON quality_metrics(message_id);
-CREATE INDEX idx_quality_metrics_conversation_id ON quality_metrics(conversation_id);
-CREATE INDEX idx_quality_metrics_created_at ON quality_metrics(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_quality_metrics_message_id ON quality_metrics(message_id);
+CREATE INDEX IF NOT EXISTS idx_quality_metrics_conversation_id ON quality_metrics(conversation_id);
+CREATE INDEX IF NOT EXISTS idx_quality_metrics_created_at ON quality_metrics(created_at DESC);
 
 -- ============================================================================
 -- FUNCTIONS & TRIGGERS
@@ -112,6 +112,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS trigger_update_conversation_timestamp ON messages;
 CREATE TRIGGER trigger_update_conversation_timestamp
 AFTER INSERT ON messages
 FOR EACH ROW

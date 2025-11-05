@@ -1,6 +1,6 @@
 use axum::{
     middleware as axum_middleware,
-    routing::{get, post},
+    routing::{delete, get, post},
     Router,
 };
 use std::sync::Arc;
@@ -16,10 +16,24 @@ use epic_rag_gateway::{
     middleware::{configure_cors, rate_limit::rate_limit_middleware, setup_tracing, RateLimitLayer},
     models::AppConfig,
     routes::{
-        ask_handler, create_conversation, delete_conversation, delete_document,
-        get_conversation, get_conversation_messages, get_document, get_document_status,
-        get_quality_metrics, get_rag_config, get_usage_analytics, health_handler,
-        list_conversations, list_documents, login_handler, update_rag_config, upload_document,
+        // Core routes
+        ask_handler, health_handler,
+        // Auth routes (Phase 6)
+        change_password, delete_account, get_current_user, login, logout, logout_all,
+        refresh_token, register, request_password_reset, resend_verification, reset_password,
+        verify_email,
+        // User management routes (Phase 6)
+        assign_role_endpoint, check_user_permission, deactivate_user_admin, get_audit_logs,
+        get_my_profile, get_profile, get_user, get_user_permissions_endpoint,
+        get_user_roles_endpoint, list_roles, list_users, remove_role_endpoint, update_my_profile,
+        update_profile, update_user,
+        // Conversation routes
+        create_conversation, delete_conversation, get_conversation, get_conversation_messages,
+        list_conversations,
+        // Document routes
+        delete_document, get_document, get_document_status, list_documents, upload_document,
+        // Config & Analytics routes
+        get_quality_metrics, get_rag_config, get_usage_analytics, update_rag_config,
     },
     websocket::websocket_handler,
     AppState,
@@ -61,7 +75,148 @@ async fn main() -> anyhow::Result<()> {
         // Public routes (no auth required)
         .route("/health", get(health_handler))
         .route("/metrics", get(|| async move { metric_handle.render() }))
-        .route("/auth/login", post(login_handler))
+        
+        // ============================================================================
+        // Phase 6: Authentication Routes (Public)
+        // ============================================================================
+        .route("/api/v1/auth/register", post(register))
+        .route("/api/v1/auth/login", post(login))
+        .route("/api/v1/auth/refresh", post(refresh_token))
+        .route("/api/v1/auth/verify-email", post(verify_email))
+        .route("/api/v1/auth/request-password-reset", post(request_password_reset))
+        .route("/api/v1/auth/reset-password", post(reset_password))
+        
+        // ============================================================================
+        // Phase 6: Authentication Routes (Protected)
+        // ============================================================================
+        .route(
+            "/api/v1/auth/logout",
+            post(logout).layer(axum_middleware::from_fn_with_state(
+                state.clone(),
+                auth_middleware,
+            )),
+        )
+        .route(
+            "/api/v1/auth/logout-all",
+            post(logout_all).layer(axum_middleware::from_fn_with_state(
+                state.clone(),
+                auth_middleware,
+            )),
+        )
+        .route(
+            "/api/v1/auth/change-password",
+            post(change_password).layer(axum_middleware::from_fn_with_state(
+                state.clone(),
+                auth_middleware,
+            )),
+        )
+        .route(
+            "/api/v1/auth/resend-verification",
+            post(resend_verification).layer(axum_middleware::from_fn_with_state(
+                state.clone(),
+                auth_middleware,
+            )),
+        )
+        .route(
+            "/api/v1/auth/me",
+            get(get_current_user)
+                .delete(delete_account)
+                .layer(axum_middleware::from_fn_with_state(
+                    state.clone(),
+                    auth_middleware,
+                )),
+        )
+        
+        // ============================================================================
+        // Phase 6: User Management Routes (Protected)
+        // ============================================================================
+        .route(
+            "/api/v1/users",
+            get(list_users).layer(axum_middleware::from_fn_with_state(
+                state.clone(),
+                auth_middleware,
+            )),
+        )
+        .route(
+            "/api/v1/users/:user_id",
+            get(get_user)
+                .put(update_user)
+                .delete(deactivate_user_admin)
+                .layer(axum_middleware::from_fn_with_state(
+                    state.clone(),
+                    auth_middleware,
+                )),
+        )
+        .route(
+            "/api/v1/users/me/profile",
+            get(get_my_profile)
+                .put(update_my_profile)
+                .layer(axum_middleware::from_fn_with_state(
+                    state.clone(),
+                    auth_middleware,
+                )),
+        )
+        .route(
+            "/api/v1/users/:user_id/profile",
+            get(get_profile)
+                .put(update_profile)
+                .layer(axum_middleware::from_fn_with_state(
+                    state.clone(),
+                    auth_middleware,
+                )),
+        )
+        
+        // ============================================================================
+        // Phase 6: RBAC Routes (Protected)
+        // ============================================================================
+        .route(
+            "/api/v1/roles",
+            get(list_roles).layer(axum_middleware::from_fn_with_state(
+                state.clone(),
+                auth_middleware,
+            )),
+        )
+        .route(
+            "/api/v1/users/:user_id/roles",
+            get(get_user_roles_endpoint)
+                .post(assign_role_endpoint)
+                .layer(axum_middleware::from_fn_with_state(
+                    state.clone(),
+                    auth_middleware,
+                )),
+        )
+        .route(
+            "/api/v1/users/:user_id/roles/:role_name",
+            delete(remove_role_endpoint).layer(axum_middleware::from_fn_with_state(
+                state.clone(),
+                auth_middleware,
+            )),
+        )
+        .route(
+            "/api/v1/users/:user_id/permissions",
+            get(get_user_permissions_endpoint).layer(axum_middleware::from_fn_with_state(
+                state.clone(),
+                auth_middleware,
+            )),
+        )
+        .route(
+            "/api/v1/users/:user_id/permissions/check",
+            post(check_user_permission).layer(axum_middleware::from_fn_with_state(
+                state.clone(),
+                auth_middleware,
+            )),
+        )
+        
+        // ============================================================================
+        // Phase 6: Audit Logs (Protected - Admin Only)
+        // ============================================================================
+        .route(
+            "/api/v1/audit-logs",
+            get(get_audit_logs).layer(axum_middleware::from_fn_with_state(
+                state.clone(),
+                auth_middleware,
+            )),
+        )
         // Protected routes (auth required)
         .route(
             "/ask",
