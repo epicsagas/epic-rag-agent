@@ -5,9 +5,10 @@ use epic_rag_gateway::{
     db::{
         create_pool,
         user_queries::*,
-        user_models::*,
+        // user_models::*,
     },
 };
+use sha2::Digest;
 use sqlx::PgPool;
 use uuid::Uuid;
 

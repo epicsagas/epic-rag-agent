@@ -45,7 +45,10 @@
       "mcp__serena__read_file",
       "mcp__serena__replace_regex",
       "mcp__serena__search_for_pattern",
-      "Bash(docker-compose build:*)"
+      "Bash(docker-compose build:*)",
+      "Bash(bash:*)",
+      "mcp__serena__get_current_config",
+      "mcp__serena__list_dir"
     ],
     "deny": [],
     "ask": []
