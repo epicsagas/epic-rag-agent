@@ -1,6 +1,5 @@
 import axios, { AxiosInstance, AxiosError } from 'axios';
 import type {
-  LoginRequest,
   LoginResponse,
   Conversation,
   CreateConversationRequest,

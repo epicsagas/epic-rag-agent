@@ -1,0 +1,41 @@
+# Traefik Static Configuration
+# Epic RAG Agent - Reverse Proxy & Load Balancer
+
+# API and Dashboard
+api:
+  dashboard: true
+  insecure: true  # Enable insecure API for development
+
+# Entry Points
+entryPoints:
+  web:
+    address: ":80"
+  traefik:
+    address: ":8888"
+
+# Providers
+providers:
+  docker:
+    endpoint: "unix:///var/run/docker.sock"
+    exposedByDefault: false
+    network: epic-rag-network
+    watch: true
+
+# Logging
+log:
+  level: INFO
+  format: json
+
+# Access Logs
+accessLog:
+  format: json
+  fields:
+    defaultMode: keep
+    headers:
+      defaultMode: keep
+
+# Metrics
+metrics:
+  prometheus:
+    addEntryPointsLabels: true
+    addServicesLabels: true

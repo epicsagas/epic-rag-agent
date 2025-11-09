@@ -1,4 +1,27 @@
 services:
+  # ============================================================================
+  # Traefik Reverse Proxy
+  # ============================================================================
+  traefik:
+    image: traefik:v2.11
+    container_name: epic-rag-traefik
+    command:
+      - "--configFile=/etc/traefik/traefik.yml"
+    ports:
+      - "${TRAEFIK_HTTP_PORT:-80}:80"
+      - "${TRAEFIK_DASHBOARD_PORT:-8888}:8888"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./traefik.yml:/etc/traefik/traefik.yml:ro
+    networks:
+      - epic-rag-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.traefik.rule=Host(`${DOMAIN_TRAEFIK:-traefik.test}`)"
+      - "traefik.http.routers.traefik.entrypoints=web"
+      - "traefik.http.routers.traefik.service=api@internal"
+    restart: unless-stopped
+
   # Rust Document Processor (Phase 3)
   processor:
     build:
@@ -71,8 +94,15 @@ services:
         condition: service_healthy
       otel-collector:
         condition: service_started
+      traefik:
+        condition: service_started
     networks:
       - epic-rag-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.gateway.rule=Host(`${DOMAIN_API:-api.test}`)"
+      - "traefik.http.routers.gateway.entrypoints=web"
+      - "traefik.http.services.gateway.loadbalancer.server.port=8080"
     restart: unless-stopped
 
   # Python LangGraph Agent (Phase 1)
@@ -218,8 +248,16 @@ services:
       - '--web.console.libraries=/etc/prometheus/console_libraries'
       - '--web.console.templates=/etc/prometheus/consoles'
       - '--web.enable-lifecycle'
+      - '--web.external-url=http://${DOMAIN_PROMETHEUS:-prometheus.test}'
     networks:
       - epic-rag-network
+    depends_on:
+      - traefik
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.prometheus.rule=Host(`${DOMAIN_PROMETHEUS:-prometheus.test}`)"
+      - "traefik.http.routers.prometheus.entrypoints=web"
+      - "traefik.http.services.prometheus.loadbalancer.server.port=9090"
     restart: unless-stopped
 
   # Alertmanager (Alert Routing & Notifications)
@@ -255,6 +293,7 @@ services:
       - BADGER_EPHEMERAL=false
       - BADGER_DIRECTORY_VALUE=/badger/data
       - BADGER_DIRECTORY_KEY=/badger/key
+      - QUERY_BASE_PATH=/
     ports:
       - "${JAEGER_UI_PORT:-16686}:16686"      # Jaeger UI
       - "${JAEGER_OTLP_GRPC_PORT:-4317}:4317" # OTLP gRPC (for collector)
@@ -263,6 +302,13 @@ services:
       - ./data/jaeger:/badger
     networks:
       - epic-rag-network
+    depends_on:
+      - traefik
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.jaeger.rule=Host(`${DOMAIN_JAEGER:-jaeger.test}`)"
+      - "traefik.http.routers.jaeger.entrypoints=web"
+      - "traefik.http.services.jaeger.loadbalancer.server.port=16686"
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:14269/"]
@@ -312,30 +358,41 @@ services:
     environment:
       - GF_SECURITY_ADMIN_PASSWORD=admin
       - GF_USERS_ALLOW_SIGN_UP=false
-      - GF_SERVER_ROOT_URL=http://localhost:3000
+      - GF_SERVER_ROOT_URL=http://${DOMAIN_GRAFANA:-grafana.test}
     networks:
       - epic-rag-network
     depends_on:
       - prometheus
+      - traefik
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.grafana.rule=Host(`${DOMAIN_GRAFANA:-grafana.test}`)"
+      - "traefik.http.routers.grafana.entrypoints=web"
+      - "traefik.http.services.grafana.loadbalancer.server.port=3000"
     restart: unless-stopped
 
-  # React Frontend (Phase 5.2 - TODO: Not yet implemented)
-  # Uncomment when frontend is ready
-  # frontend:
-  #   build:
-  #     context: ./frontend
-  #     dockerfile: Dockerfile
-  #   container_name: epic-rag-frontend
-  #   ports:
-  #     - "${FRONTEND_PORT:-3001}:80"
-  #   environment:
-  #     - VITE_API_URL=http://localhost:8080
-  #     - VITE_WS_URL=ws://localhost:8080
-  #   depends_on:
-  #     - gateway
-  #   networks:
-  #     - epic-rag-network
-  #   restart: unless-stopped
+  # React Frontend (Phase 5.2)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: epic-rag-frontend
+    ports:
+      - "${FRONTEND_PORT:-3001}:80"
+    environment:
+      - VITE_API_URL=http://${DOMAIN_API:-api.test}
+      - VITE_WS_URL=ws://${DOMAIN_API:-api.test}
+    depends_on:
+      - gateway
+      - traefik
+    networks:
+      - epic-rag-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.frontend.rule=Host(`${DOMAIN_FRONTEND:-frontend.test}`)"
+      - "traefik.http.routers.frontend.entrypoints=web"
+      - "traefik.http.services.frontend.loadbalancer.server.port=80"
+    restart: unless-stopped
 
 networks:
   epic-rag-network:

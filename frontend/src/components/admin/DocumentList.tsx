@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Trash2, FileText, Search, Filter } from 'lucide-react';
+import { Trash2, FileText, Search } from 'lucide-react';
 import { apiService } from '../../services/api';
 import type { Document, DocumentStatus } from '../../types/api';
 

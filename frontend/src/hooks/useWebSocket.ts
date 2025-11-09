@@ -13,8 +13,8 @@ export const useWebSocket = (conversationId: string): UseWebSocketReturn => {
   const [ws, setWs] = useState<WebSocket | null>(null);
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('connecting');
   const [lastMessage, setLastMessage] = useState<ServerMessage | null>(null);
-  const reconnectTimeoutRef = useRef<NodeJS.Timeout>();
-  const heartbeatIntervalRef = useRef<NodeJS.Timeout>();
+  const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
+  const heartbeatIntervalRef = useRef<ReturnType<typeof setInterval>>();
   const { token } = useAuthStore();
 
   const connect = useCallback(() => {

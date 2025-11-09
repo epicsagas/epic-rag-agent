@@ -72,6 +72,8 @@ export interface PaginatedResponse<T> {
   };
 }
 
+export type DocumentStatus = 'pending' | 'processing' | 'completed' | 'failed';
+
 export interface Document {
   id: string;
   user_id: string;
@@ -80,7 +82,7 @@ export interface Document {
   file_name: string;
   file_size: number;
   mime_type: string;
-  status: 'pending' | 'processing' | 'completed' | 'failed';
+  status: DocumentStatus;
   uploaded_at: string;
   processed_at?: string;
   chunk_count?: number;

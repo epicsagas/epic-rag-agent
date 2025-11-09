@@ -67,7 +67,10 @@
       "Bash(PHASE_7_5_6_IMPLEMENTATION_PLAN.md )",
       "Bash(PHASE_7_6_COMPLETE.md )",
       "Bash(PHASE_7_TESTING_GUIDE.md )",
-      "Bash(TEST_REPORT_PHASE_7_3.md)"
+      "Bash(TEST_REPORT_PHASE_7_3.md)",
+      "Bash(test:*)",
+      "Bash(npm install:*)",
+      "Bash(npm run build:*)"
     ],
     "deny": [],
     "ask": []
