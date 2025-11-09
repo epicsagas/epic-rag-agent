@@ -305,8 +305,8 @@ pub async fn create_refresh_token(
     sqlx::query_as::<_, RefreshToken>(
         r#"
         INSERT INTO refresh_tokens (user_id, token_hash, expires_at, device_info, ip_address)
-        VALUES ($1, $2, $3, $4, $5)
-        RETURNING *
+        VALUES ($1, $2, $3, $4, $5::inet)
+        RETURNING id, user_id, token_hash, expires_at, created_at, revoked_at, replaced_by, device_info, ip_address::text as ip_address
         "#,
     )
     .bind(user_id)
@@ -322,7 +322,7 @@ pub async fn create_refresh_token(
 /// Get refresh token by hash
 pub async fn get_refresh_token(pool: &PgPool, token_hash: &str) -> Result<RefreshToken, AppError> {
     sqlx::query_as::<_, RefreshToken>(
-        "SELECT * FROM refresh_tokens WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > NOW()"
+        "SELECT id, user_id, token_hash, expires_at, created_at, revoked_at, replaced_by, device_info, ip_address::text as ip_address FROM refresh_tokens WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > NOW()"
     )
     .bind(token_hash)
     .fetch_optional(pool)
@@ -554,7 +554,7 @@ pub async fn create_audit_log(
     sqlx::query(
         r#"
         INSERT INTO audit_logs (user_id, action, resource_type, resource_id, ip_address, user_agent, metadata)
-        VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, '{}'::jsonb))
+        VALUES ($1, $2, $3, $4, $5::inet, $6, COALESCE($7, '{}'::jsonb))
         "#,
     )
     .bind(user_id)

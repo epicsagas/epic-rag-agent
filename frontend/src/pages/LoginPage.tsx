@@ -81,8 +81,15 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div className="mt-6 text-center text-sm text-muted-foreground">
-          <p>Demo credentials: admin / admin123</p>
+        <div className="mt-6 text-center">
+          <div className="p-4 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950 dark:to-indigo-950 rounded-lg border border-blue-200 dark:border-blue-800">
+            <p className="text-sm font-semibold text-blue-900 dark:text-blue-100 mb-2">Demo Credentials</p>
+            <div className="flex items-center justify-center gap-2 text-sm">
+              <span className="px-3 py-1 bg-white dark:bg-gray-800 rounded border font-mono">admin</span>
+              <span className="text-muted-foreground">/</span>
+              <span className="px-3 py-1 bg-white dark:bg-gray-800 rounded border font-mono">Admin123@</span>
+            </div>
+          </div>
         </div>
       </div>
     </div>

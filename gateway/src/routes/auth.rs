@@ -167,7 +167,7 @@ pub async fn login(
         &refresh_token_hash,
         expires_at,
         None, // TODO: Extract device info from request
-        None, // TODO: Extract IP from request
+        Some("127.0.0.1".to_string()), // TODO: Extract actual IP from request
     )
     .await?;
 

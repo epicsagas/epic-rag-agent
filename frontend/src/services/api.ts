@@ -53,7 +53,7 @@ class ApiService {
 
   // Auth
   async login(username: string, password: string): Promise<LoginResponse> {
-    const response = await this.client.post<LoginResponse>('/auth/login', {
+    const response = await this.client.post<LoginResponse>('/api/v1/auth/login', {
       username,
       password,
     });
