@@ -5,6 +5,7 @@ from enum import Enum
 from typing import Any, Dict, Optional
 
 from .base import BaseLLMProvider
+from .claude_provider import ClaudeProvider
 from .gemini_provider import GeminiProvider
 from .lmstudio_provider import LMStudioProvider
 from .ollama_provider import OllamaProvider
@@ -17,6 +18,7 @@ class LLMProvider(str, Enum):
     """Available LLM providers."""
 
     OPENAI = "openai"
+    CLAUDE = "claude"
     GEMINI = "gemini"
     OLLAMA = "ollama"
     LMSTUDIO = "lmstudio"
@@ -35,7 +37,7 @@ class LLMFactory:
         """Create an LLM provider instance.
 
         Args:
-            provider: Provider name (openai, gemini, ollama, lmstudio)
+            provider: Provider name (openai, claude, gemini, ollama, lmstudio)
             model: Model name (optional, uses provider defaults)
             temperature: Sampling temperature
             **kwargs: Provider-specific parameters
@@ -50,6 +52,8 @@ class LLMFactory:
             >>> factory = LLMFactory()
             >>> # OpenAI
             >>> openai = factory.create("openai", api_key="sk-...", model="gpt-4")
+            >>> # Claude
+            >>> claude = factory.create("claude", api_key="sk-ant-...", model="claude-3-5-sonnet-20241022")
             >>> # Gemini
             >>> gemini = factory.create("gemini", api_key="...", model="gemini-pro")
             >>> # Ollama
@@ -61,6 +65,8 @@ class LLMFactory:
 
         if provider == LLMProvider.OPENAI:
             return LLMFactory._create_openai(model, temperature, **kwargs)
+        elif provider == LLMProvider.CLAUDE:
+            return LLMFactory._create_claude(model, temperature, **kwargs)
         elif provider == LLMProvider.GEMINI:
             return LLMFactory._create_gemini(model, temperature, **kwargs)
         elif provider == LLMProvider.OLLAMA:
@@ -100,6 +106,39 @@ class LLMFactory:
         logger.info(f"Creating OpenAI provider with model: {model}")
 
         return OpenAIProvider(
+            api_key=api_key,
+            model=model,
+            temperature=temperature,
+            **kwargs,
+        )
+
+    @staticmethod
+    def _create_claude(
+        model: Optional[str],
+        temperature: float,
+        **kwargs: Any,
+    ) -> ClaudeProvider:
+        """Create Claude provider.
+
+        Args:
+            model: Model name
+            temperature: Sampling temperature
+            **kwargs: Must include 'api_key'
+
+        Returns:
+            Claude provider instance
+
+        Raises:
+            ValueError: If api_key is not provided
+        """
+        api_key = kwargs.pop("api_key", None)
+        if not api_key:
+            raise ValueError("Claude provider requires 'api_key' parameter")
+
+        model = model or "claude-3-5-sonnet-20241022"
+        logger.info(f"Creating Claude provider with model: {model}")
+
+        return ClaudeProvider(
             api_key=api_key,
             model=model,
             temperature=temperature,
@@ -207,6 +246,19 @@ class LLMFactory:
                 "requires_api_key": True,
                 "supports_streaming": True,
                 "supports_functions": True,
+            },
+            LLMProvider.CLAUDE: {
+                "name": "Claude (Anthropic)",
+                "models": [
+                    "claude-3-5-sonnet-20241022",
+                    "claude-3-opus-20240229",
+                    "claude-3-sonnet-20240229",
+                    "claude-3-haiku-20240307",
+                ],
+                "requires_api_key": True,
+                "supports_streaming": True,
+                "supports_functions": True,
+                "supports_vision": True,
             },
             LLMProvider.GEMINI: {
                 "name": "Google Gemini",

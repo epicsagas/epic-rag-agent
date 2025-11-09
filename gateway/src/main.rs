@@ -11,10 +11,12 @@ use axum_prometheus::PrometheusMetricLayer;
 // Use the library modules
 use epic_rag_gateway::{
     auth::auth_middleware,
+    cache::RedisClient,
     client::AgentClient,
     db::create_pool,
     middleware::{configure_cors, rate_limit::rate_limit_middleware, setup_tracing, RateLimitLayer},
     models::AppConfig,
+    telemetry::{init_tracer, shutdown_tracer},
     routes::{
         // Core routes
         ask_handler, health_handler,
@@ -41,6 +43,10 @@ use epic_rag_gateway::{
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    // Initialize OpenTelemetry tracer (must be first for proper trace context)
+    init_tracer()?;
+    info!("OpenTelemetry tracer initialized");
+
     // Setup logging
     setup_tracing();
 
@@ -57,6 +63,24 @@ async fn main() -> anyhow::Result<()> {
     // Create agent client
     let agent_client = AgentClient::new(config.python_agent_url.clone());
 
+    // Create Redis client (optional - gracefully handles connection failures)
+    let redis_client = match std::env::var("REDIS_URL") {
+        Ok(redis_url) => match RedisClient::new(&redis_url).await {
+            Ok(client) => {
+                info!("Redis connection established successfully");
+                Some(client)
+            }
+            Err(e) => {
+                tracing::warn!("Failed to connect to Redis: {}. Caching disabled.", e);
+                None
+            }
+        },
+        Err(_) => {
+            info!("REDIS_URL not configured. Caching disabled.");
+            None
+        }
+    };
+
     // Create rate limiter
     let rate_limiter = RateLimitLayer::new(config.rate_limit_rpm);
 
@@ -65,6 +89,7 @@ async fn main() -> anyhow::Result<()> {
         config: Arc::new(config.clone()),
         agent_client,
         db_pool,
+        redis_client,
     };
 
     // Create Prometheus metrics layer
@@ -264,6 +289,15 @@ async fn main() -> anyhow::Result<()> {
                 auth_middleware,
             )),
         )
+        // ============================================================================
+        // Phase 7.6: Document Versioning API
+        // ============================================================================
+        .nest(
+            "/api/v1",
+            epic_rag_gateway::routes::versions::version_routes().layer(
+                axum_middleware::from_fn_with_state(state.clone(), auth_middleware)
+            ),
+        )
         // Conversation management API
         .route(
             "/api/v1/conversations",
@@ -330,6 +364,10 @@ async fn main() -> anyhow::Result<()> {
 
     let listener = tokio::net::TcpListener::bind(addr).await?;
     axum::serve(listener, app).await?;
+
+    // Shutdown telemetry gracefully
+    shutdown_tracer().await;
+    info!("Gateway server shutdown complete");
 
     Ok(())
 }

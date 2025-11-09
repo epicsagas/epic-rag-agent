@@ -6,6 +6,7 @@ pub mod conversations;
 pub mod documents;
 pub mod health;
 pub mod users;
+pub mod versions;
 
 pub use ask::ask_handler;
 pub use health::health_handler;

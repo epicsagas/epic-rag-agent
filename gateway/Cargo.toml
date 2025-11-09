@@ -25,6 +25,11 @@ sha2 = "0.10"
 # HTTP Client
 reqwest = { version = "0.11", features = ["json"] }
 
+# gRPC Framework (Phase 7.4)
+tonic = "0.11"
+prost = "0.12"
+tonic-health = "0.11"
+
 # Configuration
 config = "0.14"
 dotenvy = "0.15"
@@ -32,6 +37,12 @@ dotenvy = "0.15"
 # Logging & Tracing
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+
+# OpenTelemetry - Distributed Tracing
+opentelemetry = { version = "0.20", features = ["trace"] }
+opentelemetry_sdk = { version = "0.20", features = ["rt-tokio", "trace"] }
+opentelemetry-otlp = { version = "0.13", features = ["grpc-tonic"] }
+tracing-opentelemetry = "0.20"
 
 # Metrics
 prometheus = "0.13"
@@ -54,6 +65,18 @@ uuid = { version = "1.6", features = ["v4", "serde"] }
 # WebSocket
 futures = "0.3"
 tokio-stream = "0.1"
+
+# Redis Cache
+redis = { version = "0.24", features = ["tokio-comp", "connection-manager", "aio"] }
+deadpool-redis = "0.14"
+blake3 = "1.5"
+
+# Text Diff (Phase 7.6)
+similar = "2.4"
+
+[build-dependencies]
+# Protocol Buffers Compilation
+tonic-build = "0.11"
 
 [dev-dependencies]
 # Testing

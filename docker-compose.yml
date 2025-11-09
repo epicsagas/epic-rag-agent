@@ -56,11 +56,21 @@ services:
       - CORS_ALLOWED_ORIGINS=http://localhost:3000,http://localhost:8080
       - RUST_LOG=info,epic_rag_gateway=debug
       - METRICS_ENABLED=true
+      - REDIS_URL=redis://redis:6379
+      # OpenTelemetry Configuration (Phase 7.3)
+      - OTEL_SERVICE_NAME=epic-rag-gateway
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+      - OTEL_TRACES_SAMPLER=parentbased_always_on
+      - OTEL_TRACES_SAMPLER_ARG=1.0
     depends_on:
       agent:
         condition: service_started
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
     networks:
       - epic-rag-network
     restart: unless-stopped
@@ -73,6 +83,7 @@ services:
     container_name: epic-rag-agent
     ports:
       - "${AGENT_PORT:-8000}:8000"
+      - "${AGENT_GRPC_PORT:-50051}:50051"  # gRPC (Phase 7.4)
     environment:
       # LLM Provider Configuration
       - LLM_PROVIDER=${LLM_PROVIDER:-openai}
@@ -80,6 +91,7 @@ services:
       - LLM_TEMPERATURE=${LLM_TEMPERATURE:-0.7}
       # API Keys
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - CLAUDE_API_KEY=${CLAUDE_API_KEY:-}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       # Local LLM URLs
       - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
@@ -88,10 +100,22 @@ services:
       - ELASTICSEARCH_URL=http://elasticsearch:9200
       - QDRANT_URL=http://qdrant:6333
       - LOG_LEVEL=INFO
+      # OpenTelemetry Configuration (Phase 7.3)
+      - OTEL_SERVICE_NAME=epic-rag-agent
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+      - OTEL_TRACES_SAMPLER=parentbased_always_on
+      - OTEL_TRACES_SAMPLER_ARG=1.0
+      - OTEL_PYTHON_LOG_LEVEL=info
+      # gRPC Configuration (Phase 7.4)
+      - USE_GRPC=${USE_GRPC:-false}
+      - GRPC_HOST=0.0.0.0
+      - GRPC_PORT=50051
     depends_on:
       elasticsearch:
         condition: service_healthy
       qdrant:
+        condition: service_started
+      otel-collector:
         condition: service_started
     networks:
       - epic-rag-network
@@ -135,6 +159,24 @@ services:
       - ./data/qdrant:/qdrant/storage
     networks:
       - epic-rag-network
+    restart: unless-stopped
+
+  # Redis Cache (Phase 7.1)
+  redis:
+    image: redis:7-alpine
+    container_name: epic-rag-redis
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - ./data/redis:/data
+    command: redis-server --appendonly yes --maxmemory 2gb --maxmemory-policy allkeys-lru
+    networks:
+      - epic-rag-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
     restart: unless-stopped
 
   # PostgreSQL (Conversations & Documents Metadata - Phase 5)
@@ -198,6 +240,64 @@ services:
     networks:
       - epic-rag-network
     restart: unless-stopped
+
+  # ============================================================================
+  # Phase 7.3: Distributed Tracing (OpenTelemetry + Jaeger)
+  # ============================================================================
+
+  # Jaeger (Distributed Tracing Backend & UI)
+  jaeger:
+    image: jaegertracing/all-in-one:1.53
+    container_name: epic-rag-jaeger
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+      - SPAN_STORAGE_TYPE=badger
+      - BADGER_EPHEMERAL=false
+      - BADGER_DIRECTORY_VALUE=/badger/data
+      - BADGER_DIRECTORY_KEY=/badger/key
+    ports:
+      - "${JAEGER_UI_PORT:-16686}:16686"      # Jaeger UI
+      - "${JAEGER_OTLP_GRPC_PORT:-4317}:4317" # OTLP gRPC (for collector)
+      - "${JAEGER_OTLP_HTTP_PORT:-4318}:4318" # OTLP HTTP
+    volumes:
+      - ./data/jaeger:/badger
+    networks:
+      - epic-rag-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:14269/"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  # OpenTelemetry Collector (Trace Aggregation & Processing)
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.91.0
+    container_name: epic-rag-otel-collector
+    command: ["--config=/etc/otel-collector-config.yaml"]
+    volumes:
+      - ./otel-collector-config.yaml:/etc/otel-collector-config.yaml
+    ports:
+      - "${OTEL_GRPC_PORT:-4317}:4317"   # OTLP gRPC
+      - "${OTEL_HTTP_PORT:-4318}:4318"   # OTLP HTTP
+      - "${OTEL_METRICS_PORT:-8888}:8888" # Prometheus metrics
+      - "${OTEL_HEALTH_PORT:-13133}:13133" # Health check
+    environment:
+      - ENVIRONMENT=${ENVIRONMENT:-development}
+    networks:
+      - epic-rag-network
+    depends_on:
+      - jaeger
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:13133/"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  # ============================================================================
+  # Monitoring & Visualization
+  # ============================================================================
 
   # Grafana (Metrics Visualization)
   grafana:

@@ -1,0 +1,63 @@
+# OpenTelemetry Collector Configuration
+# Receives traces from Gateway and Agent, processes them, and exports to Jaeger
+
+receivers:
+  # OTLP receiver for both gRPC and HTTP protocols
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  # Batch processor groups spans before sending to reduce network calls
+  batch:
+    timeout: 1s
+    send_batch_size: 1024
+    send_batch_max_size: 2048
+
+  # Memory limiter prevents OOM by applying backpressure
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 512
+    spike_limit_mib: 128
+
+  # Resource detection adds environment metadata
+  resource:
+    attributes:
+      - key: deployment.environment
+        value: ${env:ENVIRONMENT}
+        action: insert
+
+exporters:
+  # Jaeger exporter sends traces to Jaeger backend
+  otlp/jaeger:
+    endpoint: jaeger:4317
+    tls:
+      insecure: true
+
+  # Logging exporter for debugging (can disable in production)
+  logging:
+    loglevel: info
+    sampling_initial: 5
+    sampling_thereafter: 200
+
+  # Optional: Prometheus metrics exporter
+  prometheus:
+    endpoint: "0.0.0.0:8888"
+
+service:
+  pipelines:
+    # Trace pipeline: receive → process → export
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, batch]
+      exporters: [otlp/jaeger, logging]
+
+  # Health check and monitoring
+  telemetry:
+    logs:
+      level: info
+    metrics:
+      address: 0.0.0.0:8888

@@ -1,0 +1,63 @@
+syntax = "proto3";
+
+package rag;
+
+// RAG Service Definition
+// Provides RAG (Retrieval Augmented Generation) functionality via gRPC
+service RAGService {
+  // Unary RPC: Single request/response for RAG queries
+  rpc Ask(AskRequest) returns (AskResponse);
+
+  // Server-side streaming: Real-time LLM response chunks
+  // Future enhancement for streaming LLM tokens as they're generated
+  rpc AskStream(AskRequest) returns (stream AskStreamChunk);
+
+  // Health check (standard gRPC health protocol)
+  rpc Check(HealthCheckRequest) returns (HealthCheckResponse);
+}
+
+// Request message for RAG queries
+message AskRequest {
+  string query = 1;                    // User query text
+  optional string user_id = 2;         // User identifier (for future personalization)
+  optional string session_id = 3;      // Session context (for conversation continuity)
+  map<string, string> metadata = 4;    // Additional request metadata (extensible)
+}
+
+// Response message for RAG queries
+message AskResponse {
+  string query = 1;                    // Echo of original query
+  string answer = 2;                   // Generated answer from LLM
+  repeated Source sources = 3;         // Retrieved source documents (evidence)
+  map<string, string> metadata = 4;    // Response metadata (timing, model info, etc.)
+}
+
+// Source document retrieved from hybrid search
+message Source {
+  string content = 1;                  // Document content or excerpt
+  double score = 2;                    // Relevance score (0.0-1.0)
+  map<string, string> metadata = 3;    // Document metadata (title, url, date, etc.)
+}
+
+// Streaming response chunk for real-time updates
+message AskStreamChunk {
+  oneof chunk {
+    string text = 1;                   // Incremental text token from LLM
+    AskResponse final_response = 2;    // Final complete response with sources
+  }
+}
+
+// Health check request (gRPC standard)
+message HealthCheckRequest {
+  string service = 1;                  // Service name to check
+}
+
+// Health check response (gRPC standard)
+message HealthCheckResponse {
+  enum ServingStatus {
+    UNKNOWN = 0;
+    SERVING = 1;
+    NOT_SERVING = 2;
+  }
+  ServingStatus status = 1;            // Current service status
+}

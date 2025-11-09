@@ -13,6 +13,7 @@ from .config.settings import settings
 from .connectors import ElasticsearchConnector, QdrantConnector
 from .llm import LLMFactory
 from .models.schemas import HealthResponse, QueryRequest, QueryResponse
+from .telemetry import init_telemetry, shutdown_telemetry
 from .workflows import RAGWorkflow
 
 # Configure logging
@@ -26,15 +27,24 @@ logger = logging.getLogger(__name__)
 es_connector: ElasticsearchConnector
 qdrant_connector: QdrantConnector
 rag_workflow: RAGWorkflow
+grpc_server = None  # gRPC server instance (Phase 7.4)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Application lifespan manager for startup/shutdown tasks."""
-    global es_connector, qdrant_connector, rag_workflow
+    global es_connector, qdrant_connector, rag_workflow, grpc_server
 
     # Startup
     logger.info("Starting Epic RAG Agent...")
+
+    # Initialize OpenTelemetry tracing (before FastAPI routes are registered)
+    try:
+        init_telemetry(app)
+        logger.info("OpenTelemetry initialized successfully")
+    except Exception as e:
+        logger.warning(f"Failed to initialize OpenTelemetry: {e}")
+        logger.warning("Continuing without distributed tracing...")
 
     # Initialize connectors
     es_connector = ElasticsearchConnector(
@@ -95,10 +105,46 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     logger.info("RAG workflow initialized")
 
+    # Start gRPC server if enabled (Phase 7.4)
+    if settings.use_grpc:
+        try:
+            from .grpc import GrpcServer
+
+            grpc_server = GrpcServer(
+                host=settings.grpc_host,
+                port=settings.grpc_port,
+            )
+            await grpc_server.start(
+                es_connector=es_connector,
+                qdrant_connector=qdrant_connector,
+                llm_provider=llm_provider,
+                rag_workflow=rag_workflow,
+            )
+            logger.info(f"gRPC server enabled on {settings.grpc_host}:{settings.grpc_port}")
+        except Exception as e:
+            logger.error(f"Failed to start gRPC server: {e}")
+            logger.warning("Continuing with REST API only...")
+
     yield
 
     # Shutdown
     logger.info("Shutting down Epic RAG Agent...")
+
+    # Shutdown gRPC server
+    if settings.use_grpc and grpc_server:
+        try:
+            await grpc_server.stop()
+            logger.info("gRPC server stopped")
+        except Exception as e:
+            logger.warning(f"Error stopping gRPC server: {e}")
+
+    # Shutdown OpenTelemetry
+    try:
+        shutdown_telemetry()
+        logger.info("OpenTelemetry shutdown complete")
+    except Exception as e:
+        logger.warning(f"Error shutting down OpenTelemetry: {e}")
+
     await es_connector.disconnect()
     await qdrant_connector.disconnect()
     logger.info("Disconnected from all services")

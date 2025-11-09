@@ -70,6 +70,14 @@ class Settings(BaseSettings):
     api_host: str = Field(default="0.0.0.0", description="API server host")
     api_port: int = Field(default=8000, description="API server port")
 
+    # gRPC Configuration (Phase 7.4)
+    use_grpc: bool = Field(
+        default=False,
+        description="Enable gRPC server alongside REST API",
+    )
+    grpc_host: str = Field(default="0.0.0.0", description="gRPC server host")
+    grpc_port: int = Field(default=50051, description="gRPC server port")
+
     # Index Names
     elasticsearch_index: str = Field(
         default="documents",
