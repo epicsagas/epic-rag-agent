@@ -12,15 +12,18 @@ RUN apt-get update && apt-get install -y \
 RUN curl -sSL https://install.python-poetry.org | python3 - \
     && ln -s /root/.local/bin/poetry /usr/local/bin/poetry
 
+# Copy proto files (for gRPC)
+COPY proto/ ./proto/
+
 # Copy dependency files
-COPY pyproject.toml poetry.lock* ./
+COPY agent/pyproject.toml agent/poetry.lock* ./
 
 # Install dependencies (without dev dependencies in production)
 RUN poetry config virtualenvs.create false \
     && poetry install --no-interaction --no-ansi --no-root --without dev
 
 # Copy application code
-COPY src/ ./src/
+COPY agent/src/ ./src/
 
 # Expose API port
 EXPOSE 8000

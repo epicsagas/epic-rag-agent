@@ -14,7 +14,7 @@ use epic_rag_gateway::{
     cache::RedisClient,
     client::AgentClient,
     db::create_pool,
-    middleware::{configure_cors, rate_limit::rate_limit_middleware, setup_tracing, RateLimitLayer},
+    middleware::{configure_cors, rate_limit::rate_limit_middleware, RateLimitLayer},
     models::AppConfig,
     telemetry::{init_tracer, shutdown_tracer},
     routes::{
@@ -46,9 +46,6 @@ async fn main() -> anyhow::Result<()> {
     // Initialize OpenTelemetry tracer (must be first for proper trace context)
     init_tracer()?;
     info!("OpenTelemetry tracer initialized");
-
-    // Setup logging
-    setup_tracing();
 
     // Load configuration
     let config = AppConfig::from_env()?;

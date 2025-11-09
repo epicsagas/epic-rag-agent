@@ -70,7 +70,8 @@
       "Bash(TEST_REPORT_PHASE_7_3.md)",
       "Bash(test:*)",
       "Bash(npm install:*)",
-      "Bash(npm run build:*)"
+      "Bash(npm run build:*)",
+      "Bash(docker-compose down:*)"
     ],
     "deny": [],
     "ask": []

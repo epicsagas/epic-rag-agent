@@ -10,10 +10,15 @@ RUN apt-get update --allow-insecure-repositories || apt-get update && \
     apt-get install -y --allow-unauthenticated \
     pkg-config \
     libssl-dev \
+    protobuf-compiler \
     && rm -rf /var/lib/apt/lists/*
 
+# Copy proto files first (needed for build.rs)
+COPY proto ./proto
+
 # Copy manifests
-COPY Cargo.toml ./
+COPY gateway/Cargo.toml ./
+COPY gateway/build.rs ./
 
 # Create dummy main to cache dependencies
 RUN mkdir src && \
@@ -26,9 +31,9 @@ RUN cargo build --release && \
     rm -rf src target/release/deps/epic*
 
 # Copy source code and migrations
-COPY src ./src
-COPY tests ./tests
-COPY migrations ./migrations
+COPY gateway/src ./src
+COPY gateway/tests ./tests
+COPY gateway/migrations ./migrations
 
 # Build application
 RUN touch src/lib.rs src/main.rs && \
@@ -52,7 +57,7 @@ COPY --from=builder /app/target/release/epic-rag-gateway /app/epic-rag-gateway
 
 # Copy migrations and environment template
 COPY --from=builder /app/migrations /app/migrations
-COPY .env.example /app/.env.example
+COPY gateway/.env.example /app/.env.example
 
 # Expose port
 EXPOSE 8080

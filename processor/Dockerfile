@@ -11,7 +11,7 @@ RUN apt-get update && \
     rm -rf /var/lib/apt/lists/*
 
 # Copy dependency manifests
-COPY Cargo.toml Cargo.lock* ./
+COPY processor/Cargo.toml processor/Cargo.lock* ./
 
 # Create dummy source to cache dependencies
 RUN mkdir src && \
@@ -21,7 +21,7 @@ RUN mkdir src && \
     rm -rf src
 
 # Copy actual source code
-COPY src ./src
+COPY processor/src ./src
 
 # Touch source files to ensure rebuild
 RUN touch src/main.rs src/lib.rs

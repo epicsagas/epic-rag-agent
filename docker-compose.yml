@@ -25,8 +25,8 @@ services:
   # Rust Document Processor (Phase 3)
   processor:
     build:
-      context: ./processor
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: processor/Dockerfile
     container_name: epic-rag-processor
     ports:
       - "${PROCESSOR_PORT:-8081}:8081"
@@ -63,8 +63,8 @@ services:
   # Rust API Gateway (Phase 2 + Phase 5)
   gateway:
     build:
-      context: ./gateway
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: gateway/Dockerfile
     container_name: epic-rag-gateway
     ports:
       - "${GATEWAY_PORT:-8080}:8080"
@@ -108,8 +108,8 @@ services:
   # Python LangGraph Agent (Phase 1)
   agent:
     build:
-      context: ./agent
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: agent/Dockerfile
     container_name: epic-rag-agent
     ports:
       - "${AGENT_PORT:-8000}:8000"
@@ -296,8 +296,8 @@ services:
       - QUERY_BASE_PATH=/
     ports:
       - "${JAEGER_UI_PORT:-16686}:16686"      # Jaeger UI
-      - "${JAEGER_OTLP_GRPC_PORT:-4317}:4317" # OTLP gRPC (for collector)
-      - "${JAEGER_OTLP_HTTP_PORT:-4318}:4318" # OTLP HTTP
+      # OTLP ports removed - otel-collector handles external OTLP traffic
+      # Jaeger receives traces from otel-collector internally
     volumes:
       - ./data/jaeger:/badger
     networks:
@@ -326,7 +326,7 @@ services:
     ports:
       - "${OTEL_GRPC_PORT:-4317}:4317"   # OTLP gRPC
       - "${OTEL_HTTP_PORT:-4318}:4318"   # OTLP HTTP
-      - "${OTEL_METRICS_PORT:-8888}:8888" # Prometheus metrics
+      - "${OTEL_METRICS_PORT:-8889}:8888" # Prometheus metrics (external 8889, internal 8888)
       - "${OTEL_HEALTH_PORT:-13133}:13133" # Health check
     environment:
       - ENVIRONMENT=${ENVIRONMENT:-development}
@@ -374,8 +374,8 @@ services:
   # React Frontend (Phase 5.2)
   frontend:
     build:
-      context: ./frontend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: frontend/Dockerfile
     container_name: epic-rag-frontend
     ports:
       - "${FRONTEND_PORT:-3001}:80"

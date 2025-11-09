@@ -72,6 +72,7 @@ END;
 $$ LANGUAGE plpgsql;
 
 -- Trigger: Auto-increment version number on insert
+DROP TRIGGER IF EXISTS trigger_set_next_version_number ON document_versions;
 CREATE TRIGGER trigger_set_next_version_number
 BEFORE INSERT ON document_versions
 FOR EACH ROW
@@ -107,6 +108,7 @@ END;
 $$ LANGUAGE plpgsql;
 
 -- Trigger: Update version count on new version
+DROP TRIGGER IF EXISTS trigger_update_version_count ON document_versions;
 CREATE TRIGGER trigger_update_version_count
 AFTER INSERT ON document_versions
 FOR EACH ROW

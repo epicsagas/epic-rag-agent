@@ -6,12 +6,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .build_server(false)  // Gateway is client only, not server
         .build_client(true)   // Generate client code
         .compile(
-            &["../proto/rag_service.proto"],  // Proto files to compile
-            &["../proto"],                     // Include directories
+            &["proto/rag_service.proto"],  // Proto files to compile
+            &["proto"],                     // Include directories
         )?;
 
     // Re-run build script if proto file changes
-    println!("cargo:rerun-if-changed=../proto/rag_service.proto");
+    println!("cargo:rerun-if-changed=proto/rag_service.proto");
 
     Ok(())
 }
