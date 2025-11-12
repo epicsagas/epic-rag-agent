@@ -1,0 +1,243 @@
+name: Test Suite
+
+on:
+  push:
+    branches: [master, main, develop]
+  pull_request:
+    branches: [master, main, develop]
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  test-python:
+    name: Python Tests
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install Poetry
+        uses: snok/install-poetry@v1
+        with:
+          version: 1.7.0
+          virtualenvs-create: true
+          virtualenvs-in-project: true
+
+      - name: Load cached venv
+        id: cached-poetry-dependencies
+        uses: actions/cache@v3
+        with:
+          path: agent/.venv
+          key: venv-${{ runner.os }}-${{ matrix.python-version }}-${{ hashFiles('**/poetry.lock') }}
+
+      - name: Install dependencies
+        if: steps.cached-poetry-dependencies.outputs.cache-hit != 'true'
+        run: cd agent && poetry install --no-interaction --no-root
+
+      - name: Install project
+        run: cd agent && poetry install --no-interaction
+
+      - name: Run Python tests
+        run: cd agent && poetry run pytest tests/ -v --cov=src --cov-report=xml --cov-report=term -m "not integration and not e2e"
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v3
+        with:
+          file: agent/coverage.xml
+          flags: python
+          name: python-coverage
+
+  test-rust-gateway:
+    name: Rust Gateway Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo registry
+        uses: actions/cache@v3
+        with:
+          path: ~/.cargo/registry
+          key: ${{ runner.os }}-cargo-registry-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Cache Cargo index
+        uses: actions/cache@v3
+        with:
+          path: ~/.cargo/git
+          key: ${{ runner.os }}-cargo-git-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Cache build artifacts
+        uses: actions/cache@v3
+        with:
+          path: gateway/target
+          key: ${{ runner.os }}-gateway-target-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Install protobuf compiler
+        run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
+
+      - name: Create proto symlink
+        run: cd gateway && ln -sfn ../proto proto
+
+      - name: Run Rust tests
+        run: cd gateway && cargo test --lib --bins
+
+      - name: Run clippy
+        run: cd gateway && cargo clippy --all-targets --all-features -- -D warnings
+
+  test-rust-processor:
+    name: Rust Processor Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo registry
+        uses: actions/cache@v3
+        with:
+          path: ~/.cargo/registry
+          key: ${{ runner.os }}-cargo-registry-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Cache build artifacts
+        uses: actions/cache@v3
+        with:
+          path: processor/target
+          key: ${{ runner.os }}-processor-target-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Run Rust tests
+        run: cd processor && cargo test --lib --bins
+
+      - name: Run clippy
+        run: cd processor && cargo clippy --all-targets --all-features -- -D warnings
+
+  integration-tests:
+    name: Integration Tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: rag_test
+          POSTGRES_USER: test_user
+          POSTGRES_PASSWORD: test123
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5433:5432
+
+      redis:
+        image: redis:7-alpine
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 6380:6379
+
+      elasticsearch:
+        image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
+        env:
+          discovery.type: single-node
+          xpack.security.enabled: false
+          ES_JAVA_OPTS: -Xms512m -Xmx512m
+        options: >-
+          --health-cmd "curl -f http://localhost:9200/_cluster/health || exit 1"
+          --health-interval 30s
+          --health-timeout 10s
+          --health-retries 5
+        ports:
+          - 9201:9200
+
+      qdrant:
+        image: qdrant/qdrant:v1.7.0
+        options: >-
+          --health-cmd "wget --spider -q http://localhost:6333/health || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 6334:6333
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Poetry
+        uses: snok/install-poetry@v1
+
+      - name: Install dependencies
+        run: cd agent && poetry install
+
+      - name: Run integration tests
+        run: cd agent && poetry run pytest tests/ -v -m "integration"
+        env:
+          DATABASE_URL: postgresql://test_user:test123@localhost:5433/rag_test
+          REDIS_URL: redis://localhost:6380
+          ELASTICSEARCH_URL: http://localhost:9201
+          QDRANT_URL: http://localhost:6334
+          TESTING: "true"
+
+  lint:
+    name: Lint & Format Check
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Poetry
+        uses: snok/install-poetry@v1
+
+      - name: Install dependencies
+        run: cd agent && poetry install
+
+      - name: Run ruff
+        run: cd agent && poetry run ruff check src tests
+
+      - name: Run black check
+        run: cd agent && poetry run black --check src tests
+
+      - name: Run mypy
+        run: cd agent && poetry run mypy src
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Check Rust formatting
+        run: |
+          cd gateway && cargo fmt -- --check
+          cd ../processor && cargo fmt -- --check

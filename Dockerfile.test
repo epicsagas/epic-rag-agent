@@ -1,0 +1,122 @@
+# Multi-stage Dockerfile for running tests
+FROM python:3.11-slim as python-test
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    curl \
+    build-essential \
+    libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Poetry
+RUN pip install poetry==1.7.0
+
+# Copy Python agent dependencies
+COPY agent/pyproject.toml agent/poetry.lock ./agent/
+WORKDIR /app/agent
+RUN poetry config virtualenvs.create false && poetry install --no-interaction --no-ansi
+
+# Copy source code
+COPY agent/ .
+
+# Run Python tests
+CMD ["poetry", "run", "pytest", "tests/", "-v", "--cov=src", "--cov-report=term", "--cov-report=html"]
+
+
+# Rust test stage
+FROM rust:1.75-slim as rust-test
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    pkg-config \
+    libssl-dev \
+    protobuf-compiler \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install cargo-tarpaulin for coverage
+RUN cargo install cargo-tarpaulin
+
+# Copy Rust service files
+COPY gateway/ ./gateway/
+COPY processor/ ./processor/
+COPY proto/ ./proto/
+
+# Run Rust tests with coverage
+WORKDIR /app/gateway
+RUN cargo tarpaulin --out Html --output-dir coverage
+
+WORKDIR /app/processor
+RUN cargo tarpaulin --out Html --output-dir coverage
+
+
+# Combined test runner
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install both Python and Rust toolchains
+RUN apt-get update && apt-get install -y \
+    curl \
+    build-essential \
+    libpq-dev \
+    pkg-config \
+    libssl-dev \
+    protobuf-compiler \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Rust
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+ENV PATH="/root/.cargo/bin:${PATH}"
+
+# Install Poetry
+RUN pip install poetry==1.7.0
+
+# Wait for services script
+COPY <<'EOF' /wait-for-services.sh
+#!/bin/bash
+set -e
+
+echo "Waiting for services to be ready..."
+
+# Wait for PostgreSQL
+until pg_isready -h postgres-test -p 5432 -U test_user; do
+  echo "PostgreSQL is unavailable - sleeping"
+  sleep 1
+done
+echo "PostgreSQL is up"
+
+# Wait for Redis
+until redis-cli -h redis-test -p 6379 ping; do
+  echo "Redis is unavailable - sleeping"
+  sleep 1
+done
+echo "Redis is up"
+
+# Wait for Elasticsearch
+until curl -f http://elasticsearch-test:9200/_cluster/health; do
+  echo "Elasticsearch is unavailable - sleeping"
+  sleep 1
+done
+echo "Elasticsearch is up"
+
+# Wait for Qdrant
+until curl -f http://qdrant-test:6333/health; do
+  echo "Qdrant is unavailable - sleeping"
+  sleep 1
+done
+echo "Qdrant is up"
+
+echo "All services are ready!"
+EOF
+
+RUN chmod +x /wait-for-services.sh
+
+# Copy project files
+COPY . .
+
+# Default command runs all tests
+CMD ["/bin/bash", "-c", "/wait-for-services.sh && make test-all"]
