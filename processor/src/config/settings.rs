@@ -150,6 +150,10 @@ mod tests {
 
     #[test]
     fn test_default_settings() {
+        // `openai.api_key` has no default and is only sourced from the
+        // environment, so provide it here to keep the test hermetic (CI has
+        // no OPENAI_API_KEY set). We assert the built-in defaults still apply.
+        std::env::set_var("OPENAI_API_KEY", "test-key-for-settings");
         let settings = Settings::from_env();
         assert!(settings.is_ok());
 
