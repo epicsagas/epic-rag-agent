@@ -2,7 +2,7 @@
 
 import logging
 from contextlib import asynccontextmanager
-from typing import AsyncIterator
+from typing import Any, AsyncIterator, Optional
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,7 +12,8 @@ from . import __version__
 from .config.settings import settings
 from .connectors import ElasticsearchConnector, QdrantConnector
 from .llm import LLMFactory
-from .models.schemas import HealthResponse, QueryRequest, QueryResponse
+from .memory import BaseMemory, InMemoryStore
+from .models.schemas import Document, HealthResponse, QueryRequest, QueryResponse
 from .telemetry import init_telemetry, shutdown_telemetry
 from .workflows import RAGWorkflow
 
@@ -23,17 +24,20 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-# Global connector instances
-es_connector: ElasticsearchConnector
-qdrant_connector: QdrantConnector
-rag_workflow: RAGWorkflow
+# Global connector instances — initialized in lifespan(). Defaulted to None
+# so the names exist as module attributes before startup (lets tests patch
+# them and lets import-time references resolve to a defined value).
+es_connector: Optional[ElasticsearchConnector] = None
+qdrant_connector: Optional[QdrantConnector] = None
+rag_workflow: Optional[RAGWorkflow] = None
+conversation_memory: Optional[BaseMemory] = None  # session-scoped memory
 grpc_server = None  # gRPC server instance (Phase 7.4)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Application lifespan manager for startup/shutdown tasks."""
-    global es_connector, qdrant_connector, rag_workflow, grpc_server
+    global es_connector, qdrant_connector, rag_workflow, conversation_memory, grpc_server
 
     # Startup
     logger.info("Starting Epic RAG Agent...")
@@ -104,6 +108,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         vector_weight=settings.hybrid_search_weight_vector,
     )
     logger.info("RAG workflow initialized")
+
+    # Initialize conversation memory (session-scoped multi-turn context).
+    # InMemoryStore is the default single-instance backend; swap for a
+    # distributed backend (Redis/DB) in multi-replica deployments.
+    conversation_memory = InMemoryStore()
+    logger.info("Conversation memory initialized (%s)", conversation_memory.name)
 
     # Start gRPC server if enabled (Phase 7.4)
     if settings.use_grpc:
@@ -192,6 +202,28 @@ async def health_check() -> HealthResponse:
     )
 
 
+def _to_document(src: Any) -> Document:
+    """Coerce a source into a :class:`Document`.
+
+    Accepts an existing ``Document`` or a plain dict (``content``/``score``/
+    ``metadata``/optional ``id``). Missing ``id`` gets a stable synthetic id
+    derived from content, since ``Document.id`` is required.
+    """
+    if isinstance(src, Document):
+        return src
+    if isinstance(src, dict):
+        content = src.get("content", "")
+        doc_id = src.get("id") or f"src-{abs(hash(content))}"
+        return Document(
+            id=doc_id,
+            content=content,
+            score=src.get("score"),
+            metadata=src.get("metadata", {}),
+        )
+    # Last resort: wrap the raw value as opaque content.
+    return Document(id=f"src-{id(src)}", content=str(src))
+
+
 @app.post("/ask", response_model=QueryResponse)
 async def ask(request: QueryRequest) -> QueryResponse:
     """RAG query endpoint with hybrid search.
@@ -208,19 +240,29 @@ async def ask(request: QueryRequest) -> QueryResponse:
     logger.info(f"Received query: {request.query}")
 
     try:
-        # Execute RAG workflow
-        result = await rag_workflow.run(request.query)
+        # Execute RAG workflow (memory-aware when session_id is supplied)
+        result = await rag_workflow.run(
+            request.query,
+            session_id=request.session_id,
+            memory=conversation_memory,
+        )
 
         # Check for errors
         if result.get("error"):
             logger.error(f"Workflow error: {result['error']}")
             raise HTTPException(status_code=500, detail=result["error"])
 
+        # Normalize sources: tolerate both Document objects (live workflow)
+        # and plain dicts (tests / external callers) so response validation
+        # never breaks on shape differences.
+        raw_sources = result.get("merged_results", []) or []
+        sources = [_to_document(src) for src in raw_sources[:5]]
+
         # Build response
         response = QueryResponse(
             query=request.query,
             answer=result["llm_response"],
-            sources=result["merged_results"][:5],  # Return top 5 sources
+            sources=sources,  # Return top 5 sources
             metadata={
                 "bm25_results_count": len(result.get("bm25_results", [])),
                 "vector_results_count": len(result.get("vector_results", [])),
