@@ -1,4 +1,3 @@
-use blake3::Hash;
 use uuid::Uuid;
 
 /// Cache key generator with versioning and hashing support
@@ -8,7 +7,13 @@ impl CacheKey {
     /// Generate cache key for query results
     /// Format: query:v1:<hash(query+params)>
     pub fn query(query: &str, top_k: usize, temperature: f32, use_hybrid: bool) -> String {
-        let data = format!("{}:{}:{}:{}", query.to_lowercase(), top_k, temperature, use_hybrid);
+        let data = format!(
+            "{}:{}:{}:{}",
+            query.to_lowercase(),
+            top_k,
+            temperature,
+            use_hybrid
+        );
         let hash = Self::hash(&data);
         format!("query:v1:{}", hash)
     }
@@ -63,8 +68,14 @@ mod tests {
 
         assert_eq!(key1, key2, "Same query should generate same key");
         assert_eq!(key1, key3, "Case insensitive queries should match");
-        assert_ne!(key1, key4, "Different parameters should generate different keys");
-        assert!(key1.starts_with("query:v1:"), "Key should have correct prefix");
+        assert_ne!(
+            key1, key4,
+            "Different parameters should generate different keys"
+        );
+        assert!(
+            key1.starts_with("query:v1:"),
+            "Key should have correct prefix"
+        );
     }
 
     #[test]
@@ -74,8 +85,14 @@ mod tests {
         let key3 = CacheKey::embedding("Hello world", "text-embedding-3-large");
 
         assert_eq!(key1, key2, "Same text should generate same key");
-        assert_ne!(key1, key3, "Different models should generate different keys");
-        assert!(key1.starts_with("embedding:v1:"), "Key should have correct prefix");
+        assert_ne!(
+            key1, key3,
+            "Different models should generate different keys"
+        );
+        assert!(
+            key1.starts_with("embedding:v1:"),
+            "Key should have correct prefix"
+        );
     }
 
     #[test]
@@ -85,8 +102,14 @@ mod tests {
         let key3 = CacheKey::search("machine learning", 10, "vector");
 
         assert_eq!(key1, key2, "Same search should generate same key");
-        assert_ne!(key1, key3, "Different search types should generate different keys");
-        assert!(key1.starts_with("search:v1:"), "Key should have correct prefix");
+        assert_ne!(
+            key1, key3,
+            "Different search types should generate different keys"
+        );
+        assert!(
+            key1.starts_with("search:v1:"),
+            "Key should have correct prefix"
+        );
     }
 
     #[test]
@@ -98,9 +121,18 @@ mod tests {
         let key2 = CacheKey::session(&user_id, &token_id);
 
         assert_eq!(key1, key2, "Same IDs should generate same key");
-        assert!(key1.starts_with("session:v1:"), "Key should have correct prefix");
-        assert!(key1.contains(&user_id.to_string()), "Key should contain user_id");
-        assert!(key1.contains(&token_id.to_string()), "Key should contain token_id");
+        assert!(
+            key1.starts_with("session:v1:"),
+            "Key should have correct prefix"
+        );
+        assert!(
+            key1.contains(&user_id.to_string()),
+            "Key should contain user_id"
+        );
+        assert!(
+            key1.contains(&token_id.to_string()),
+            "Key should contain token_id"
+        );
     }
 
     #[test]
@@ -111,8 +143,14 @@ mod tests {
         let key2 = CacheKey::user_query(&user_id, "What is AI?", 10, 0.7);
 
         assert_eq!(key1, key2, "Same user query should generate same key");
-        assert!(key1.starts_with("query:v1:user:"), "Key should have correct prefix");
-        assert!(key1.contains(&user_id.to_string()), "Key should contain user_id");
+        assert!(
+            key1.starts_with("query:v1:user:"),
+            "Key should have correct prefix"
+        );
+        assert!(
+            key1.contains(&user_id.to_string()),
+            "Key should contain user_id"
+        );
     }
 
     #[test]
@@ -123,6 +161,10 @@ mod tests {
 
         assert_eq!(hash1, hash2, "Same data should produce same hash");
         assert_ne!(hash1, hash3, "Different data should produce different hash");
-        assert_eq!(hash1.len(), 64, "BLAKE3 hash should be 64 characters (256 bits in hex)");
+        assert_eq!(
+            hash1.len(),
+            64,
+            "BLAKE3 hash should be 64 characters (256 bits in hex)"
+        );
     }
 }

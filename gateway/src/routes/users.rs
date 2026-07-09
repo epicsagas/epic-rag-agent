@@ -9,11 +9,9 @@ use uuid::Uuid;
 
 use crate::{
     auth::Claims,
-    db::{
-        user_queries::*,
-        user_models::*,
-    },
-    models::AppError, AppState,
+    db::{user_models::*, user_queries::*},
+    models::AppError,
+    AppState,
 };
 
 // ============================================================================
@@ -32,9 +30,10 @@ pub async fn get_profile(
 
     // Check permission: user can view own profile or admin can view any
     if requesting_user_id != user_id {
-        let has_permission = check_permission(&state.db_pool, requesting_user_id, "users", "read").await?;
+        let has_permission =
+            check_permission(&state.db_pool, requesting_user_id, "users", "read").await?;
         if !has_permission {
-            return Err(AppError::Forbidden)
+            return Err(AppError::Forbidden);
         }
     }
 
@@ -56,7 +55,7 @@ pub async fn update_profile(
 
     // Users can only update their own profile
     if requesting_user_id != user_id {
-        return Err(AppError::Forbidden)
+        return Err(AppError::Forbidden);
     }
 
     let profile = upsert_user_profile(
@@ -168,20 +167,20 @@ pub async fn list_users(
     // Check admin permission
     let has_permission = check_permission(&state.db_pool, user_id, "users", "read").await?;
     if !has_permission {
-        return Err(AppError::Forbidden)
+        return Err(AppError::Forbidden);
     }
 
     // Build query
     let mut sql = String::from("SELECT * FROM users WHERE 1=1");
-    
+
     if let Some(is_active) = query.is_active {
         sql.push_str(&format!(" AND is_active = {}", is_active));
     }
-    
+
     if let Some(is_verified) = query.is_verified {
         sql.push_str(&format!(" AND is_verified = {}", is_verified));
     }
-    
+
     sql.push_str(" ORDER BY created_at DESC LIMIT $1 OFFSET $2");
 
     let users = sqlx::query_as::<_, User>(&sql)
@@ -214,7 +213,7 @@ pub async fn get_user(
     if user_id != target_user_id {
         let has_permission = check_permission(&state.db_pool, user_id, "users", "read").await?;
         if !has_permission {
-            return Err(AppError::Forbidden)
+            return Err(AppError::Forbidden);
         }
     }
 
@@ -242,7 +241,7 @@ pub async fn update_user(
     // Check admin permission
     let has_permission = check_permission(&state.db_pool, user_id, "users", "write").await?;
     if !has_permission {
-        return Err(AppError::Forbidden)
+        return Err(AppError::Forbidden);
     }
 
     // Update user fields
@@ -291,12 +290,14 @@ pub async fn deactivate_user_admin(
     // Check admin permission
     let has_permission = check_permission(&state.db_pool, user_id, "users", "delete").await?;
     if !has_permission {
-        return Err(AppError::Forbidden)
+        return Err(AppError::Forbidden);
     }
 
     // Cannot deactivate self
     if user_id == target_user_id {
-        return Err(AppError::ValidationError("Cannot deactivate your own account".to_string()));
+        return Err(AppError::ValidationError(
+            "Cannot deactivate your own account".to_string(),
+        ));
     }
 
     deactivate_user(&state.db_pool, target_user_id).await?;
@@ -338,7 +339,7 @@ pub async fn list_roles(
     // Check permission
     let has_permission = check_permission(&state.db_pool, user_id, "users", "read").await?;
     if !has_permission {
-        return Err(AppError::Forbidden)
+        return Err(AppError::Forbidden);
     }
 
     let roles = sqlx::query_as::<_, Role>("SELECT * FROM roles ORDER BY name")
@@ -363,7 +364,7 @@ pub async fn get_user_roles_endpoint(
     if user_id != target_user_id {
         let has_permission = check_permission(&state.db_pool, user_id, "users", "read").await?;
         if !has_permission {
-            return Err(AppError::Forbidden)
+            return Err(AppError::Forbidden);
         }
     }
 
@@ -391,7 +392,7 @@ pub async fn assign_role_endpoint(
     // Check admin permission
     let has_permission = check_permission(&state.db_pool, user_id, "users", "admin").await?;
     if !has_permission {
-        return Err(AppError::Forbidden)
+        return Err(AppError::Forbidden);
     }
 
     assign_role_by_name(&state.db_pool, target_user_id, &payload.role_name).await?;
@@ -427,7 +428,7 @@ pub async fn remove_role_endpoint(
     // Check admin permission
     let has_permission = check_permission(&state.db_pool, user_id, "users", "admin").await?;
     if !has_permission {
-        return Err(AppError::Forbidden)
+        return Err(AppError::Forbidden);
     }
 
     // Get role ID
@@ -482,7 +483,7 @@ pub async fn check_user_permission(
     if user_id != target_user_id {
         let has_permission = check_permission(&state.db_pool, user_id, "users", "read").await?;
         if !has_permission {
-            return Err(AppError::Forbidden)
+            return Err(AppError::Forbidden);
         }
     }
 
@@ -516,7 +517,7 @@ pub async fn get_user_permissions_endpoint(
     if user_id != target_user_id {
         let has_permission = check_permission(&state.db_pool, user_id, "users", "read").await?;
         if !has_permission {
-            return Err(AppError::Forbidden)
+            return Err(AppError::Forbidden);
         }
     }
 
@@ -552,30 +553,30 @@ pub async fn get_audit_logs(
     // Check admin permission
     let has_permission = check_permission(&state.db_pool, user_id, "system", "audit").await?;
     if !has_permission {
-        return Err(AppError::Forbidden)
+        return Err(AppError::Forbidden);
     }
 
     // Build query
     let mut sql = String::from("SELECT * FROM audit_logs WHERE 1=1");
-    
+
     if query.user_id.is_some() {
         sql.push_str(" AND user_id = $3");
     }
-    
+
     if query.action.is_some() {
         sql.push_str(" AND action = $4");
     }
-    
+
     sql.push_str(" ORDER BY created_at DESC LIMIT $1 OFFSET $2");
 
     let mut query_builder = sqlx::query_as::<_, AuditLog>(&sql)
         .bind(query.limit)
         .bind(query.offset);
-    
+
     if let Some(user_id) = query.user_id {
         query_builder = query_builder.bind(user_id);
     }
-    
+
     if let Some(action) = &query.action {
         query_builder = query_builder.bind(action);
     }

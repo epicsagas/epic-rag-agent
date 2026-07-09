@@ -3,11 +3,11 @@
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Compile .proto files into Rust code
     tonic_build::configure()
-        .build_server(false)  // Gateway is client only, not server
-        .build_client(true)   // Generate client code
+        .build_server(false) // Gateway is client only, not server
+        .build_client(true) // Generate client code
         .compile(
-            &["proto/rag_service.proto"],  // Proto files to compile
-            &["proto"],                     // Include directories
+            &["proto/rag_service.proto"], // Proto files to compile
+            &["proto"],                   // Include directories
         )?;
 
     // Re-run build script if proto file changes

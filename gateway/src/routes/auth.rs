@@ -1,21 +1,14 @@
-use axum::{
-    extract::State,
-    http::StatusCode,
-    response::IntoResponse,
-    Json,
-};
+use axum::{extract::State, http::StatusCode, response::IntoResponse, Json};
+use chrono::{Duration, Utc};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
-use chrono::{Duration, Utc};
 
 use crate::{
     auth::{create_token, hash_password, verify_password, Claims},
-    db::{
-        user_queries::*,
-        user_models::*,
-    },
-    models::AppError, AppState,
+    db::{user_models::*, user_queries::*},
+    models::AppError,
+    AppState,
 };
 
 // ============================================================================
@@ -31,13 +24,13 @@ pub async fn register(
     // Validate input
     if payload.username.len() < 3 {
         return Err(AppError::ValidationError(
-            "Username must be at least 3 characters".to_string()
+            "Username must be at least 3 characters".to_string(),
         ));
     }
 
     if !payload.email.contains('@') {
         return Err(AppError::ValidationError(
-            "Invalid email address".to_string()
+            "Invalid email address".to_string(),
         ));
     }
 
@@ -119,7 +112,7 @@ pub async fn login(
     // Check if account is locked
     if is_account_locked(&state.db_pool, user.id).await? {
         return Err(AppError::AuthError(
-            "Account is temporarily locked due to multiple failed login attempts".to_string()
+            "Account is temporarily locked due to multiple failed login attempts".to_string(),
         ));
     }
 
@@ -134,7 +127,7 @@ pub async fn login(
     if !is_valid {
         // Increment failed login attempts
         let attempts = increment_failed_login(&state.db_pool, user.id).await?;
-        
+
         return Err(AppError::AuthError(format!(
             "Invalid credentials. {} attempts remaining before account lock.",
             5 - attempts.min(5)
@@ -166,7 +159,7 @@ pub async fn login(
         user.id,
         &refresh_token_hash,
         expires_at,
-        None, // TODO: Extract device info from request
+        None,                          // TODO: Extract device info from request
         Some("127.0.0.1".to_string()), // TODO: Extract actual IP from request
     )
     .await?;
@@ -284,11 +277,7 @@ pub async fn refresh_token(
     let role_names: Vec<String> = roles.iter().map(|r| r.name.clone()).collect();
 
     // Create new access token (1 hour)
-    let access_claims = Claims::new(
-        user.id.to_string(),
-        role_names.join(","),
-        1,
-    );
+    let access_claims = Claims::new(user.id.to_string(), role_names.join(","), 1);
     let access_token = create_token(&access_claims, &state.config.jwt_secret)?;
 
     // Create new refresh token (7 days) - token rotation
@@ -361,7 +350,9 @@ pub async fn resend_verification(
     let user = get_user_by_id(&state.db_pool, user_id).await?;
 
     if user.is_verified {
-        return Err(AppError::ValidationError("Email already verified".to_string()));
+        return Err(AppError::ValidationError(
+            "Email already verified".to_string(),
+        ));
     }
 
     // Generate new verification token
@@ -425,7 +416,10 @@ pub async fn request_password_reset(
         }
         Err(_) => {
             // Don't reveal that user doesn't exist
-            tracing::info!("Password reset requested for non-existent email: {}", payload.email);
+            tracing::info!(
+                "Password reset requested for non-existent email: {}",
+                payload.email
+            );
         }
     }
 
@@ -486,7 +480,9 @@ pub async fn change_password(
     // Verify current password
     let is_valid = verify_password(&payload.current_password, &user.password_hash)?;
     if !is_valid {
-        return Err(AppError::AuthError("Current password is incorrect".to_string()));
+        return Err(AppError::AuthError(
+            "Current password is incorrect".to_string(),
+        ));
     }
 
     // Hash new password
@@ -525,9 +521,9 @@ fn generate_secure_token() -> String {
     use rand::Rng;
     const CHARSET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
     const TOKEN_LEN: usize = 32;
-    
+
     let mut rng = rand::thread_rng();
-    
+
     (0..TOKEN_LEN)
         .map(|_| {
             let idx = rng.gen_range(0..CHARSET.len());

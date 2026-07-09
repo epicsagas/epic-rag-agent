@@ -3,7 +3,8 @@ Unit tests for Query Expansion module (Phase 7.5)
 """
 
 import pytest
-from src.search.query_expansion import QueryExpander, ExpandedQuery, DEFAULT_RAG_EXPANSIONS
+
+from src.search.query_expansion import DEFAULT_RAG_EXPANSIONS, ExpandedQuery, QueryExpander
 
 
 class TestQueryExpander:

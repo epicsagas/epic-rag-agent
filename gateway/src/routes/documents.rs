@@ -69,33 +69,39 @@ pub async fn upload_document(
 
         match name.as_str() {
             "file" => {
-                file_name = field
-                    .file_name()
-                    .unwrap_or("untitled")
-                    .to_string();
+                file_name = field.file_name().unwrap_or("untitled").to_string();
                 content_type = field
                     .content_type()
                     .unwrap_or("application/octet-stream")
                     .to_string();
-                file_data = Some(field.bytes().await.map_err(|e| {
-                    error!("Failed to read file: {}", e);
-                    AppError::ValidationError("Failed to read file".to_string())
-                })?.to_vec());
+                file_data = Some(
+                    field
+                        .bytes()
+                        .await
+                        .map_err(|e| {
+                            error!("Failed to read file: {}", e);
+                            AppError::ValidationError("Failed to read file".to_string())
+                        })?
+                        .to_vec(),
+                );
             }
             "title" => {
-                title = field.text().await.map_err(|_| {
-                    AppError::ValidationError("Invalid title".to_string())
-                })?;
+                title = field
+                    .text()
+                    .await
+                    .map_err(|_| AppError::ValidationError("Invalid title".to_string()))?;
             }
             "description" => {
-                description = Some(field.text().await.map_err(|_| {
-                    AppError::ValidationError("Invalid description".to_string())
-                })?);
+                description =
+                    Some(field.text().await.map_err(|_| {
+                        AppError::ValidationError("Invalid description".to_string())
+                    })?);
             }
             "tags" => {
-                let tags_str = field.text().await.map_err(|_| {
-                    AppError::ValidationError("Invalid tags".to_string())
-                })?;
+                let tags_str = field
+                    .text()
+                    .await
+                    .map_err(|_| AppError::ValidationError("Invalid tags".to_string()))?;
                 tags = Some(tags_str.split(',').map(|s| s.trim().to_string()).collect());
             }
             _ => {}
@@ -103,9 +109,8 @@ pub async fn upload_document(
     }
 
     // Validate required fields
-    let file_data = file_data.ok_or_else(|| {
-        AppError::ValidationError("No file provided".to_string())
-    })?;
+    let file_data =
+        file_data.ok_or_else(|| AppError::ValidationError("No file provided".to_string()))?;
 
     if title.is_empty() {
         title = file_name.clone();
@@ -155,9 +160,9 @@ pub async fn list_documents(
         limit: query.limit.unwrap_or(20).min(100), // Max 100 per page
     };
 
-    let tags = query.tags.map(|t| {
-        t.split(',').map(|s| s.trim().to_string()).collect()
-    });
+    let tags = query
+        .tags
+        .map(|t| t.split(',').map(|s| s.trim().to_string()).collect());
 
     let result = queries::list_documents(&state.db_pool, &claims.sub, tags, &pagination)
         .await

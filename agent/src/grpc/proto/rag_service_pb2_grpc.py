@@ -17,20 +17,20 @@ class RAGServiceStub(object):
             channel: A grpc.Channel.
         """
         self.Ask = channel.unary_unary(
-                '/rag.RAGService/Ask',
-                request_serializer=rag__service__pb2.AskRequest.SerializeToString,
-                response_deserializer=rag__service__pb2.AskResponse.FromString,
-                )
+            "/rag.RAGService/Ask",
+            request_serializer=rag__service__pb2.AskRequest.SerializeToString,
+            response_deserializer=rag__service__pb2.AskResponse.FromString,
+        )
         self.AskStream = channel.unary_stream(
-                '/rag.RAGService/AskStream',
-                request_serializer=rag__service__pb2.AskRequest.SerializeToString,
-                response_deserializer=rag__service__pb2.AskStreamChunk.FromString,
-                )
+            "/rag.RAGService/AskStream",
+            request_serializer=rag__service__pb2.AskRequest.SerializeToString,
+            response_deserializer=rag__service__pb2.AskStreamChunk.FromString,
+        )
         self.Check = channel.unary_unary(
-                '/rag.RAGService/Check',
-                request_serializer=rag__service__pb2.HealthCheckRequest.SerializeToString,
-                response_deserializer=rag__service__pb2.HealthCheckResponse.FromString,
-                )
+            "/rag.RAGService/Check",
+            request_serializer=rag__service__pb2.HealthCheckRequest.SerializeToString,
+            response_deserializer=rag__service__pb2.HealthCheckResponse.FromString,
+        )
 
 
 class RAGServiceServicer(object):
@@ -39,104 +39,137 @@ class RAGServiceServicer(object):
     """
 
     def Ask(self, request, context):
-        """Unary RPC: Single request/response for RAG queries
-        """
+        """Unary RPC: Single request/response for RAG queries"""
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
-        context.set_details('Method not implemented!')
-        raise NotImplementedError('Method not implemented!')
+        context.set_details("Method not implemented!")
+        raise NotImplementedError("Method not implemented!")
 
     def AskStream(self, request, context):
         """Server-side streaming: Real-time LLM response chunks
         Future enhancement for streaming LLM tokens as they're generated
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
-        context.set_details('Method not implemented!')
-        raise NotImplementedError('Method not implemented!')
+        context.set_details("Method not implemented!")
+        raise NotImplementedError("Method not implemented!")
 
     def Check(self, request, context):
-        """Health check (standard gRPC health protocol)
-        """
+        """Health check (standard gRPC health protocol)"""
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
-        context.set_details('Method not implemented!')
-        raise NotImplementedError('Method not implemented!')
+        context.set_details("Method not implemented!")
+        raise NotImplementedError("Method not implemented!")
 
 
 def add_RAGServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
-            'Ask': grpc.unary_unary_rpc_method_handler(
-                    servicer.Ask,
-                    request_deserializer=rag__service__pb2.AskRequest.FromString,
-                    response_serializer=rag__service__pb2.AskResponse.SerializeToString,
-            ),
-            'AskStream': grpc.unary_stream_rpc_method_handler(
-                    servicer.AskStream,
-                    request_deserializer=rag__service__pb2.AskRequest.FromString,
-                    response_serializer=rag__service__pb2.AskStreamChunk.SerializeToString,
-            ),
-            'Check': grpc.unary_unary_rpc_method_handler(
-                    servicer.Check,
-                    request_deserializer=rag__service__pb2.HealthCheckRequest.FromString,
-                    response_serializer=rag__service__pb2.HealthCheckResponse.SerializeToString,
-            ),
+        "Ask": grpc.unary_unary_rpc_method_handler(
+            servicer.Ask,
+            request_deserializer=rag__service__pb2.AskRequest.FromString,
+            response_serializer=rag__service__pb2.AskResponse.SerializeToString,
+        ),
+        "AskStream": grpc.unary_stream_rpc_method_handler(
+            servicer.AskStream,
+            request_deserializer=rag__service__pb2.AskRequest.FromString,
+            response_serializer=rag__service__pb2.AskStreamChunk.SerializeToString,
+        ),
+        "Check": grpc.unary_unary_rpc_method_handler(
+            servicer.Check,
+            request_deserializer=rag__service__pb2.HealthCheckRequest.FromString,
+            response_serializer=rag__service__pb2.HealthCheckResponse.SerializeToString,
+        ),
     }
-    generic_handler = grpc.method_handlers_generic_handler(
-            'rag.RAGService', rpc_method_handlers)
+    generic_handler = grpc.method_handlers_generic_handler("rag.RAGService", rpc_method_handlers)
     server.add_generic_rpc_handlers((generic_handler,))
 
 
- # This class is part of an EXPERIMENTAL API.
+# This class is part of an EXPERIMENTAL API.
 class RAGService(object):
     """RAG Service Definition
     Provides RAG (Retrieval Augmented Generation) functionality via gRPC
     """
 
     @staticmethod
-    def Ask(request,
+    def Ask(
+        request,
+        target,
+        options=(),
+        channel_credentials=None,
+        call_credentials=None,
+        insecure=False,
+        compression=None,
+        wait_for_ready=None,
+        timeout=None,
+        metadata=None,
+    ):
+        return grpc.experimental.unary_unary(
+            request,
             target,
-            options=(),
-            channel_credentials=None,
-            call_credentials=None,
-            insecure=False,
-            compression=None,
-            wait_for_ready=None,
-            timeout=None,
-            metadata=None):
-        return grpc.experimental.unary_unary(request, target, '/rag.RAGService/Ask',
+            "/rag.RAGService/Ask",
             rag__service__pb2.AskRequest.SerializeToString,
             rag__service__pb2.AskResponse.FromString,
-            options, channel_credentials,
-            insecure, call_credentials, compression, wait_for_ready, timeout, metadata)
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+        )
 
     @staticmethod
-    def AskStream(request,
+    def AskStream(
+        request,
+        target,
+        options=(),
+        channel_credentials=None,
+        call_credentials=None,
+        insecure=False,
+        compression=None,
+        wait_for_ready=None,
+        timeout=None,
+        metadata=None,
+    ):
+        return grpc.experimental.unary_stream(
+            request,
             target,
-            options=(),
-            channel_credentials=None,
-            call_credentials=None,
-            insecure=False,
-            compression=None,
-            wait_for_ready=None,
-            timeout=None,
-            metadata=None):
-        return grpc.experimental.unary_stream(request, target, '/rag.RAGService/AskStream',
+            "/rag.RAGService/AskStream",
             rag__service__pb2.AskRequest.SerializeToString,
             rag__service__pb2.AskStreamChunk.FromString,
-            options, channel_credentials,
-            insecure, call_credentials, compression, wait_for_ready, timeout, metadata)
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+        )
 
     @staticmethod
-    def Check(request,
+    def Check(
+        request,
+        target,
+        options=(),
+        channel_credentials=None,
+        call_credentials=None,
+        insecure=False,
+        compression=None,
+        wait_for_ready=None,
+        timeout=None,
+        metadata=None,
+    ):
+        return grpc.experimental.unary_unary(
+            request,
             target,
-            options=(),
-            channel_credentials=None,
-            call_credentials=None,
-            insecure=False,
-            compression=None,
-            wait_for_ready=None,
-            timeout=None,
-            metadata=None):
-        return grpc.experimental.unary_unary(request, target, '/rag.RAGService/Check',
+            "/rag.RAGService/Check",
             rag__service__pb2.HealthCheckRequest.SerializeToString,
             rag__service__pb2.HealthCheckResponse.FromString,
-            options, channel_credentials,
-            insecure, call_credentials, compression, wait_for_ready, timeout, metadata)
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+        )

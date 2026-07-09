@@ -102,8 +102,8 @@ mod tests {
         // Verify overlap by checking if consecutive chunks share content
         if chunks.len() > 1 {
             // This is a heuristic check - not perfect but reasonable
-            for i in 0..chunks.len() - 1 {
-                assert!(chunks[i].token_count <= config.max_tokens);
+            for chunk in &chunks[..chunks.len() - 1] {
+                assert!(chunk.token_count <= config.max_tokens);
             }
         }
     }
@@ -159,7 +159,8 @@ mod tests {
     #[test]
     fn test_chunk_large_overlap() {
         let chunker = SlidingWindowChunker::new().unwrap();
-        let text = "This is a test with very large overlap to ensure we handle edge cases properly.";
+        let text =
+            "This is a test with very large overlap to ensure we handle edge cases properly.";
         let config = ChunkConfig {
             max_tokens: 10,
             overlap: 9, // Very large overlap

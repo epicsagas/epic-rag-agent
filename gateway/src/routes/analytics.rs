@@ -1,4 +1,7 @@
-use axum::{extract::{Path, Query, State}, response::Json};
+use axum::{
+    extract::{Path, Query, State},
+    response::Json,
+};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use tracing::error;

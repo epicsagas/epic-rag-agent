@@ -11,11 +11,11 @@ pub mod services;
 pub mod telemetry;
 pub mod websocket;
 
-use sqlx::PgPool;
-use std::sync::Arc;
 pub use cache::RedisClient;
 pub use client::AgentClient;
 pub use models::{AppConfig, AppError, AskRequest, AskResponse};
+use sqlx::PgPool;
+use std::sync::Arc;
 
 // Re-export AppState for use in routes and middleware
 #[derive(Clone)]

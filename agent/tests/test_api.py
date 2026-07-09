@@ -1,11 +1,11 @@
 """Tests for FastAPI endpoints."""
 
+from unittest.mock import AsyncMock, MagicMock
+
 import pytest
 from fastapi.testclient import TestClient
-from unittest.mock import AsyncMock, MagicMock, patch
 
 from src.main import app
-from src.models.schemas import Document
 
 
 @pytest.fixture
@@ -28,19 +28,17 @@ def mock_qdrant_connector():
 def mock_rag_workflow():
     """Mock RAG workflow."""
     mock_wf = MagicMock()
-    mock_wf.run = AsyncMock(return_value={
-        "llm_response": "This is a test answer.",
-        "bm25_results": [
-            {"doc_id": "doc1", "content": "Test content 1", "score": 0.9}
-        ],
-        "vector_results": [
-            {"doc_id": "doc2", "content": "Test content 2", "score": 0.8}
-        ],
-        "merged_results": [
-            {"doc_id": "doc1", "content": "Test content 1", "score": 0.95},
-            {"doc_id": "doc2", "content": "Test content 2", "score": 0.85}
-        ],
-    })
+    mock_wf.run = AsyncMock(
+        return_value={
+            "llm_response": "This is a test answer.",
+            "bm25_results": [{"doc_id": "doc1", "content": "Test content 1", "score": 0.9}],
+            "vector_results": [{"doc_id": "doc2", "content": "Test content 2", "score": 0.8}],
+            "merged_results": [
+                {"doc_id": "doc1", "content": "Test content 1", "score": 0.95},
+                {"doc_id": "doc2", "content": "Test content 2", "score": 0.85},
+            ],
+        }
+    )
     return mock_wf
 
 
@@ -65,19 +63,19 @@ def test_root_endpoint(client):
     assert "/ask" in data["endpoints"]["query"]
 
 
-@pytest.mark.skip(reason="Requires integration test with running services - complex lifespan mocking")
+@pytest.mark.skip(reason="Requires running services / complex lifespan mocking")
 def test_health_endpoint_healthy(client, mock_es_connector, mock_qdrant_connector):
     """Test health endpoint when all services are healthy.
-    
+
     TODO: Move to integration tests with actual service connections.
     """
     pass
 
 
-@pytest.mark.skip(reason="Requires integration test with running services - complex lifespan mocking")
+@pytest.mark.skip(reason="Requires running services / complex lifespan mocking")
 def test_health_endpoint_degraded(client, mock_es_connector, mock_qdrant_connector):
     """Test health endpoint when services are unhealthy.
-    
+
     TODO: Move to integration tests with actual service connections.
     """
     pass
@@ -98,7 +96,7 @@ def test_ask_endpoint_validation_missing_query(client):
 @pytest.mark.skip(reason="Requires integration test - complex lifespan and workflow mocking")
 def test_ask_endpoint_success(client, mock_rag_workflow):
     """Test successful query processing.
-    
+
     TODO: Move to integration tests with actual RAG workflow execution.
     """
     pass
@@ -107,7 +105,7 @@ def test_ask_endpoint_success(client, mock_rag_workflow):
 @pytest.mark.skip(reason="Requires integration test - complex lifespan and workflow mocking")
 def test_ask_endpoint_workflow_error(client, mock_rag_workflow):
     """Test ask endpoint handles workflow errors.
-    
+
     TODO: Move to integration tests.
     """
     pass
@@ -116,7 +114,7 @@ def test_ask_endpoint_workflow_error(client, mock_rag_workflow):
 @pytest.mark.skip(reason="Requires integration test - complex lifespan and workflow mocking")
 def test_ask_endpoint_exception(client, mock_rag_workflow):
     """Test ask endpoint handles exceptions.
-    
+
     TODO: Move to integration tests.
     """
     pass

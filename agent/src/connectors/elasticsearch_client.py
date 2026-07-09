@@ -3,7 +3,7 @@
 import logging
 from typing import List, Optional
 
-from elasticsearch import AsyncElasticsearch, ApiError
+from elasticsearch import AsyncElasticsearch
 
 from ..models.schemas import Document
 

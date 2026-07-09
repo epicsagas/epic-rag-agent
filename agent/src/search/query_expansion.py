@@ -6,8 +6,9 @@ Uses WordNet for semantic expansion and custom domain-specific expansions.
 """
 
 import logging
-from typing import List, Set, Dict, Optional
 from dataclasses import dataclass
+from typing import Dict, List, Optional, Set
+
 import nltk
 from nltk.corpus import wordnet
 
@@ -17,6 +18,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class ExpandedQuery:
     """Result of query expansion"""
+
     original: str
     expanded_terms: List[str]
     synonyms: Dict[str, List[str]]
@@ -58,9 +60,30 @@ class QueryExpander:
 
         # Common stop words to exclude from expansion
         self.stop_words = {
-            'a', 'an', 'and', 'are', 'as', 'at', 'be', 'by', 'for',
-            'from', 'has', 'he', 'in', 'is', 'it', 'its', 'of', 'on',
-            'that', 'the', 'to', 'was', 'will', 'with'
+            "a",
+            "an",
+            "and",
+            "are",
+            "as",
+            "at",
+            "be",
+            "by",
+            "for",
+            "from",
+            "has",
+            "he",
+            "in",
+            "is",
+            "it",
+            "its",
+            "of",
+            "on",
+            "that",
+            "the",
+            "to",
+            "was",
+            "will",
+            "with",
         }
 
     def _ensure_wordnet(self):
@@ -70,8 +93,8 @@ class QueryExpander:
         except LookupError:
             logger.info("Downloading WordNet data...")
             try:
-                nltk.download('wordnet', quiet=True)
-                nltk.download('omw-1.4', quiet=True)  # Open Multilingual WordNet
+                nltk.download("wordnet", quiet=True)
+                nltk.download("omw-1.4", quiet=True)  # Open Multilingual WordNet
             except Exception as e:
                 logger.warning(f"Failed to download WordNet: {e}")
                 self.enable_wordnet = False
@@ -162,8 +185,8 @@ class QueryExpander:
 
             for synset in synsets[:2]:  # Limit to first 2 synsets to avoid noise
                 # Get lemmas (word forms)
-                for lemma in synset.lemmas()[:self.max_synonyms_per_term]:
-                    synonym = lemma.name().replace('_', ' ')
+                for lemma in synset.lemmas()[: self.max_synonyms_per_term]:
+                    synonym = lemma.name().replace("_", " ")
 
                     # Avoid adding the original term
                     if synonym.lower() != term.lower():

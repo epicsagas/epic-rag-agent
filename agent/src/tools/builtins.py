@@ -8,14 +8,14 @@ from __future__ import annotations
 
 import ast
 import operator
-from typing import Any, Dict
+from typing import Any, Callable, Dict, Type
 
 from .base import Tool, ToolResult
 
 # A small, safe subset of Python operators for arithmetic evaluation.
 # We intentionally avoid ``eval``: parsing to an AST and walking only the
 # allowed node types keeps the calculator from executing arbitrary code.
-_BIN_OPS = {
+_BIN_OPS: Dict[Type[ast.operator], Callable[[float, float], float]] = {
     ast.Add: operator.add,
     ast.Sub: operator.sub,
     ast.Mult: operator.mul,
@@ -24,7 +24,10 @@ _BIN_OPS = {
     ast.Mod: operator.mod,
     ast.Pow: operator.pow,
 }
-_UNARY_OPS = {ast.UAdd: operator.pos, ast.USub: operator.neg}
+_UNARY_OPS: Dict[Type[ast.unaryop], Callable[[float], float]] = {
+    ast.UAdd: operator.pos,
+    ast.USub: operator.neg,
+}
 
 
 def _eval(node: ast.AST) -> float:
@@ -33,18 +36,18 @@ def _eval(node: ast.AST) -> float:
         return _eval(node.body)
     if isinstance(node, ast.Constant):  # Python 3.8+ number/constant
         if isinstance(node.value, (int, float)):
-            return node.value
+            return float(node.value)
         raise ValueError(f"Unsupported constant: {node.value!r}")
     if isinstance(node, ast.BinOp):
-        op_fn = _BIN_OPS.get(type(node.op))
-        if op_fn is None:
+        bin_fn = _BIN_OPS.get(type(node.op))
+        if bin_fn is None:
             raise ValueError(f"Unsupported operator: {type(node.op).__name__}")
-        return op_fn(_eval(node.left), _eval(node.right))
+        return bin_fn(_eval(node.left), _eval(node.right))
     if isinstance(node, ast.UnaryOp):
-        op_fn = _UNARY_OPS.get(type(node.op))
-        if op_fn is None:
+        unary_fn = _UNARY_OPS.get(type(node.op))
+        if unary_fn is None:
             raise ValueError(f"Unsupported unary operator: {type(node.op).__name__}")
-        return op_fn(_eval(node.operand))
+        return unary_fn(_eval(node.operand))
     raise ValueError(f"Unsupported expression node: {type(node).__name__}")
 
 

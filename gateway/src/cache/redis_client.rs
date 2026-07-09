@@ -1,5 +1,5 @@
-use crate::cache::circuit_breaker::{CircuitBreaker, CircuitBreakerState};
 use crate::cache::cache_types::CacheStats;
+use crate::cache::circuit_breaker::{CircuitBreaker, CircuitBreakerState};
 use anyhow::{Context, Result};
 use redis::aio::ConnectionManager;
 use redis::{AsyncCommands, Client};
@@ -76,8 +76,8 @@ impl RedisClient {
 
         match value {
             Some(json) => {
-                let parsed: T = serde_json::from_str(&json)
-                    .context("Failed to deserialize cached value")?;
+                let parsed: T =
+                    serde_json::from_str(&json).context("Failed to deserialize cached value")?;
                 Ok(Some(parsed))
             }
             None => Ok(None),
@@ -88,7 +88,10 @@ impl RedisClient {
     pub async fn set<T: Serialize>(&self, key: &str, value: &T, ttl_seconds: u64) -> Result<()> {
         // Check circuit breaker
         if !self.circuit_breaker.should_allow_request().await {
-            warn!("Circuit breaker is open, skipping cache write for key: {}", key);
+            warn!(
+                "Circuit breaker is open, skipping cache write for key: {}",
+                key
+            );
             return Ok(()); // Don't fail the operation, just skip caching
         }
 
@@ -108,13 +111,20 @@ impl RedisClient {
     }
 
     /// Internal set without circuit breaker logic
-    async fn set_internal<T: Serialize>(&self, key: &str, value: &T, ttl_seconds: u64) -> Result<()> {
+    async fn set_internal<T: Serialize>(
+        &self,
+        key: &str,
+        value: &T,
+        ttl_seconds: u64,
+    ) -> Result<()> {
         let mut conn = self.connection.clone();
 
-        let json = serde_json::to_string(value)
-            .context("Failed to serialize value")?;
+        let json = serde_json::to_string(value).context("Failed to serialize value")?;
 
-        conn.set_ex(key, json, ttl_seconds)
+        // Annotate the return type as () so we don't rely on never-type
+        // fallback, which is a hard error on recent toolchains.
+        let _: () = conn
+            .set_ex(key, json, ttl_seconds)
             .await
             .context("Failed to execute SETEX command")?;
 
@@ -125,7 +135,10 @@ impl RedisClient {
     pub async fn delete(&self, key: &str) -> Result<()> {
         // Check circuit breaker
         if !self.circuit_breaker.should_allow_request().await {
-            warn!("Circuit breaker is open, skipping cache delete for key: {}", key);
+            warn!(
+                "Circuit breaker is open, skipping cache delete for key: {}",
+                key
+            );
             return Ok(());
         }
 
@@ -148,7 +161,8 @@ impl RedisClient {
     async fn delete_internal(&self, key: &str) -> Result<()> {
         let mut conn = self.connection.clone();
 
-        conn.del(key)
+        let _: () = conn
+            .del(key)
             .await
             .context("Failed to execute DEL command")?;
 
@@ -195,9 +209,7 @@ impl RedisClient {
 
         // Delete all matching keys
         let count = keys.len() as u64;
-        conn.del(&keys)
-            .await
-            .context("Failed to delete keys")?;
+        let _: () = conn.del(&keys).await.context("Failed to delete keys")?;
 
         Ok(count)
     }
@@ -284,7 +296,7 @@ impl RedisClient {
 
         let mut conn = self.connection.clone();
 
-        redis::cmd("FLUSHALL")
+        let _: () = redis::cmd("FLUSHALL")
             .query_async(&mut conn)
             .await
             .context("Failed to execute FLUSHALL command")?;
@@ -296,7 +308,6 @@ impl RedisClient {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cache::cache_types::CachedQueryResult;
 
     // Note: These tests require a running Redis instance
     // Run with: docker run -d -p 6379:6379 redis:7-alpine

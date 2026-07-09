@@ -235,14 +235,8 @@ mod tests {
 
     #[test]
     fn test_file_type_from_filename() {
-        assert_eq!(
-            FileType::from_filename("document.pdf"),
-            Some(FileType::Pdf)
-        );
-        assert_eq!(
-            FileType::from_filename("report.DOCX"),
-            Some(FileType::Docx)
-        );
+        assert_eq!(FileType::from_filename("document.pdf"), Some(FileType::Pdf));
+        assert_eq!(FileType::from_filename("report.DOCX"), Some(FileType::Docx));
         assert_eq!(FileType::from_filename("notes.txt"), Some(FileType::Text));
         assert_eq!(
             FileType::from_filename("readme.md"),
@@ -252,11 +246,7 @@ mod tests {
 
     #[test]
     fn test_document_creation() {
-        let doc = Document::new(
-            "test.pdf".to_string(),
-            "content".to_string(),
-            FileType::Pdf,
-        );
+        let doc = Document::new("test.pdf".to_string(), "content".to_string(), FileType::Pdf);
         assert_eq!(doc.filename, "test.pdf");
         assert_eq!(doc.content, "content");
         assert_eq!(doc.file_type, FileType::Pdf);
@@ -265,12 +255,7 @@ mod tests {
 
     #[test]
     fn test_text_chunk_creation() {
-        let chunk = TextChunk::new(
-            "doc_123".to_string(),
-            "chunk content".to_string(),
-            0,
-            100,
-        );
+        let chunk = TextChunk::new("doc_123".to_string(), "chunk content".to_string(), 0, 100);
         assert_eq!(chunk.document_id, "doc_123");
         assert_eq!(chunk.content, "chunk content");
         assert_eq!(chunk.chunk_index, 0);

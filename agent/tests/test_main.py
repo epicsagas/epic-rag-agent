@@ -1,7 +1,8 @@
 """Tests for FastAPI application in main.py."""
 
-import pytest
 from unittest.mock import AsyncMock, Mock, patch
+
+import pytest
 from fastapi.testclient import TestClient
 
 # We'll import the app later to control initialization
@@ -18,7 +19,7 @@ class TestApplicationLifespan:
                 with patch("src.main.ElasticsearchConnector") as MockES:
                     with patch("src.main.QdrantConnector") as MockQdrant:
                         with patch("src.main.LLMFactory") as MockLLM:
-                            with patch("src.main.RAGWorkflow") as MockWorkflow:
+                            with patch("src.main.RAGWorkflow"):
                                 # Configure mocks
                                 mock_settings.elasticsearch_url = "http://localhost:9200"
                                 mock_settings.elasticsearch_index = "documents"
@@ -27,9 +28,7 @@ class TestApplicationLifespan:
                                 mock_settings.openai_api_key = "test-key"
                                 mock_settings.llm_provider = "openai"
                                 mock_settings.use_grpc = False
-                                mock_settings.get_llm_config.return_value = {
-                                    "api_key": "test-key"
-                                }
+                                mock_settings.get_llm_config.return_value = {"api_key": "test-key"}
 
                                 mock_es = AsyncMock()
                                 mock_qdrant = AsyncMock()
@@ -42,7 +41,7 @@ class TestApplicationLifespan:
                                 MockLLM.create.return_value = mock_llm
 
                                 # Import and execute lifespan
-                                from src.main import lifespan, app
+                                from src.main import app, lifespan
 
                                 async with lifespan(app):
                                     # Verify startup sequence
@@ -64,7 +63,10 @@ class TestApplicationLifespan:
                     with patch("src.main.QdrantConnector") as MockQdrant:
                         with patch("src.main.LLMFactory") as MockLLM:
                             with patch("src.main.RAGWorkflow"):
-                                with patch("src.main.GrpcServer") as MockGrpcServer:
+                                # GrpcServer is imported lazily inside lifespan
+                                # (`from .grpc import GrpcServer`), so patch it at
+                                # its source module, not on src.main.
+                                with patch("src.grpc.GrpcServer") as MockGrpcServer:
                                     # Configure mocks
                                     mock_settings.elasticsearch_url = "http://localhost:9200"
                                     mock_settings.elasticsearch_index = "documents"
@@ -88,7 +90,7 @@ class TestApplicationLifespan:
                                     mock_grpc_server = AsyncMock()
                                     MockGrpcServer.return_value = mock_grpc_server
 
-                                    from src.main import lifespan, app
+                                    from src.main import app, lifespan
 
                                     async with lifespan(app):
                                         # Verify gRPC server was started
@@ -116,9 +118,7 @@ class TestApplicationLifespan:
                                 mock_settings.openai_api_key = "test-key"
                                 mock_settings.llm_provider = "openai"
                                 mock_settings.use_grpc = False
-                                mock_settings.get_llm_config.return_value = {
-                                    "api_key": "test-key"
-                                }
+                                mock_settings.get_llm_config.return_value = {"api_key": "test-key"}
 
                                 MockES.return_value = AsyncMock()
                                 MockQdrant.return_value = AsyncMock()
@@ -126,7 +126,7 @@ class TestApplicationLifespan:
                                     provider_name="openai", model="gpt-3.5-turbo"
                                 )
 
-                                from src.main import lifespan, app
+                                from src.main import app, lifespan
 
                                 # Should not raise exception
                                 async with lifespan(app):
@@ -146,16 +146,14 @@ class TestApplicationLifespan:
                         mock_settings.openai_api_key = "test-key"
                         mock_settings.llm_provider = "openai"
                         mock_settings.use_grpc = False
-                        mock_settings.get_llm_config.return_value = {
-                            "api_key": "test-key"
-                        }
+                        mock_settings.get_llm_config.return_value = {"api_key": "test-key"}
 
                         mock_es = AsyncMock()
                         mock_es.connect.side_effect = Exception("Connection failed")
                         MockES.return_value = mock_es
                         MockQdrant.return_value = AsyncMock()
 
-                        from src.main import lifespan, app
+                        from src.main import app, lifespan
 
                         # Should raise exception
                         with pytest.raises(Exception, match="Connection failed"):
@@ -233,9 +231,7 @@ class TestAskEndpoint:
                     "llm_response": "Machine learning is a subset of AI",
                     "bm25_results": [{"content": "doc1"}],
                     "vector_results": [{"content": "doc2"}],
-                    "merged_results": [
-                        {"content": "ML doc", "score": 0.9, "metadata": {}}
-                    ],
+                    "merged_results": [{"content": "ML doc", "score": 0.9, "metadata": {}}],
                 }
             )
 

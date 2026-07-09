@@ -56,7 +56,9 @@ impl IntoResponse for ProcessorError {
             ProcessorError::JobNotFound(_) => (StatusCode::NOT_FOUND, self.to_string()),
             ProcessorError::DocumentNotFound(_) => (StatusCode::NOT_FOUND, self.to_string()),
             ProcessorError::ParsingError(_) => (StatusCode::UNPROCESSABLE_ENTITY, self.to_string()),
-            ProcessorError::ChunkingError(_) => (StatusCode::UNPROCESSABLE_ENTITY, self.to_string()),
+            ProcessorError::ChunkingError(_) => {
+                (StatusCode::UNPROCESSABLE_ENTITY, self.to_string())
+            }
             ProcessorError::EmbeddingError(_) => (StatusCode::BAD_GATEWAY, self.to_string()),
             ProcessorError::StorageError(_) => (StatusCode::SERVICE_UNAVAILABLE, self.to_string()),
             _ => (StatusCode::INTERNAL_SERVER_ERROR, self.to_string()),

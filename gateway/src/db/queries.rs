@@ -86,10 +86,7 @@ pub async fn delete_conversation(pool: &PgPool, id: Uuid) -> Result<(), sqlx::Er
 // MESSAGE QUERIES
 // ============================================================================
 
-pub async fn create_message(
-    pool: &PgPool,
-    data: CreateMessage,
-) -> Result<Message, sqlx::Error> {
+pub async fn create_message(pool: &PgPool, data: CreateMessage) -> Result<Message, sqlx::Error> {
     sqlx::query_as::<_, Message>(
         r#"
         INSERT INTO messages (conversation_id, role, content, metadata)
@@ -97,7 +94,7 @@ pub async fn create_message(
         RETURNING id, conversation_id, role, content, created_at, metadata
         "#,
     )
-    .bind(&data.conversation_id)
+    .bind(data.conversation_id)
     .bind(&data.role)
     .bind(&data.content)
     .bind(&data.metadata)
@@ -179,11 +176,9 @@ pub async fn list_documents(
 ) -> Result<PaginatedResponse<Document>, sqlx::Error> {
     let (total_query, list_query) = if let Some(ref tags_filter) = tags {
         (
-            sqlx::query_as(
-                "SELECT COUNT(*) FROM documents WHERE user_id = $1 AND tags && $2",
-            )
-            .bind(user_id)
-            .bind(tags_filter),
+            sqlx::query_as("SELECT COUNT(*) FROM documents WHERE user_id = $1 AND tags && $2")
+                .bind(user_id)
+                .bind(tags_filter),
             sqlx::query_as::<_, Document>(
                 r#"
                 SELECT id, user_id, title, description, file_name, file_size,
@@ -201,8 +196,7 @@ pub async fn list_documents(
         )
     } else {
         (
-            sqlx::query_as("SELECT COUNT(*) FROM documents WHERE user_id = $1")
-                .bind(user_id),
+            sqlx::query_as("SELECT COUNT(*) FROM documents WHERE user_id = $1").bind(user_id),
             sqlx::query_as::<_, Document>(
                 r#"
                 SELECT id, user_id, title, description, file_name, file_size,
@@ -275,8 +269,8 @@ pub async fn create_usage_stat(
     )
     .bind(&data.user_id)
     .bind(&data.event_type)
-    .bind(&data.conversation_id)
-    .bind(&data.document_id)
+    .bind(data.conversation_id)
+    .bind(data.document_id)
     .bind(&data.metrics)
     .fetch_one(pool)
     .await
@@ -303,8 +297,8 @@ pub async fn create_quality_metric(
                   generation_time_ms, metadata, created_at
         "#,
     )
-    .bind(&data.message_id)
-    .bind(&data.conversation_id)
+    .bind(data.message_id)
+    .bind(data.conversation_id)
     .bind(data.relevance_score)
     .bind(data.source_diversity)
     .bind(data.retrieval_precision)

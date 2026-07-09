@@ -162,4 +162,3 @@ mod tests {
         assert!(duration >= 0.1);
     }
 }
-

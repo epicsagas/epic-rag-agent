@@ -1,8 +1,8 @@
+use super::user_models::*;
+use crate::models::AppError;
+use chrono::{DateTime, Duration, Utc};
 use sqlx::{PgPool, Postgres};
 use uuid::Uuid;
-use chrono::{DateTime, Utc, Duration};
-use crate::models::AppError;
-use super::user_models::*;
 
 // ============================================================================
 // USER QUERIES
@@ -105,7 +105,7 @@ pub async fn increment_failed_login(pool: &PgPool, user_id: Uuid) -> Result<i32,
 /// Lock user account for specified minutes
 pub async fn lock_user_account(pool: &PgPool, user_id: Uuid, minutes: i64) -> Result<(), AppError> {
     let locked_until = Utc::now() + Duration::minutes(minutes);
-    
+
     sqlx::query("UPDATE users SET locked_until = $1 WHERE id = $2")
         .bind(locked_until)
         .bind(user_id)
@@ -119,7 +119,7 @@ pub async fn lock_user_account(pool: &PgPool, user_id: Uuid, minutes: i64) -> Re
 /// Check if user account is locked
 pub async fn is_account_locked(pool: &PgPool, user_id: Uuid) -> Result<bool, AppError> {
     let locked_until = sqlx::query_scalar::<_, Option<DateTime<Utc>>>(
-        "SELECT locked_until FROM users WHERE id = $1"
+        "SELECT locked_until FROM users WHERE id = $1",
     )
     .bind(user_id)
     .fetch_one(pool)
@@ -131,24 +131,30 @@ pub async fn is_account_locked(pool: &PgPool, user_id: Uuid) -> Result<bool, App
 
 /// Update user email
 pub async fn update_user_email(pool: &PgPool, user_id: Uuid, email: &str) -> Result<(), AppError> {
-    sqlx::query("UPDATE users SET email = $1, is_verified = false, email_verified_at = NULL WHERE id = $2")
-        .bind(email)
-        .bind(user_id)
-        .execute(pool)
-        .await
-        .map_err(|e| {
-            if e.to_string().contains("duplicate key") {
-                AppError::Conflict("Email already exists".to_string())
-            } else {
-                AppError::DatabaseError(e.to_string())
-            }
-        })?;
+    sqlx::query(
+        "UPDATE users SET email = $1, is_verified = false, email_verified_at = NULL WHERE id = $2",
+    )
+    .bind(email)
+    .bind(user_id)
+    .execute(pool)
+    .await
+    .map_err(|e| {
+        if e.to_string().contains("duplicate key") {
+            AppError::Conflict("Email already exists".to_string())
+        } else {
+            AppError::DatabaseError(e.to_string())
+        }
+    })?;
 
     Ok(())
 }
 
 /// Update user password
-pub async fn update_user_password<'a, E>(executor: E, user_id: Uuid, password_hash: &str) -> Result<(), AppError>
+pub async fn update_user_password<'a, E>(
+    executor: E,
+    user_id: Uuid,
+    password_hash: &str,
+) -> Result<(), AppError>
 where
     E: sqlx::Executor<'a, Database = Postgres>,
 {
@@ -207,7 +213,10 @@ pub async fn get_user_roles(pool: &PgPool, user_id: Uuid) -> Result<Vec<Role>, A
 }
 
 /// Get user permissions
-pub async fn get_user_permissions(pool: &PgPool, user_id: Uuid) -> Result<Vec<Permission>, AppError> {
+pub async fn get_user_permissions(
+    pool: &PgPool,
+    user_id: Uuid,
+) -> Result<Vec<Permission>, AppError> {
     sqlx::query_as::<_, Permission>(
         r#"
         SELECT DISTINCT p.* FROM permissions p
@@ -229,15 +238,13 @@ pub async fn check_permission(
     resource: &str,
     action: &str,
 ) -> Result<bool, AppError> {
-    let has_permission = sqlx::query_scalar::<_, bool>(
-        "SELECT user_has_permission($1, $2, $3)"
-    )
-    .bind(user_id)
-    .bind(resource)
-    .bind(action)
-    .fetch_one(pool)
-    .await
-    .map_err(|e| AppError::DatabaseError(e.to_string()))?;
+    let has_permission = sqlx::query_scalar::<_, bool>("SELECT user_has_permission($1, $2, $3)")
+        .bind(user_id)
+        .bind(resource)
+        .bind(action)
+        .fetch_one(pool)
+        .await
+        .map_err(|e| AppError::DatabaseError(e.to_string()))?;
 
     Ok(has_permission)
 }
@@ -338,7 +345,7 @@ pub async fn revoke_refresh_token(
     replaced_by: Option<Uuid>,
 ) -> Result<(), AppError> {
     sqlx::query(
-        "UPDATE refresh_tokens SET revoked_at = NOW(), replaced_by = $1 WHERE token_hash = $2"
+        "UPDATE refresh_tokens SET revoked_at = NOW(), replaced_by = $1 WHERE token_hash = $2",
     )
     .bind(replaced_by)
     .bind(token_hash)
@@ -354,11 +361,13 @@ pub async fn revoke_all_user_tokens<'a, E>(executor: E, user_id: Uuid) -> Result
 where
     E: sqlx::Executor<'a, Database = Postgres>,
 {
-    sqlx::query("UPDATE refresh_tokens SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL")
-        .bind(user_id)
-        .execute(executor)
-        .await
-        .map_err(|e| AppError::DatabaseError(e.to_string()))?;
+    sqlx::query(
+        "UPDATE refresh_tokens SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL",
+    )
+    .bind(user_id)
+    .execute(executor)
+    .await
+    .map_err(|e| AppError::DatabaseError(e.to_string()))?;
 
     Ok(())
 }
@@ -394,7 +403,9 @@ pub async fn use_email_verification_token(
     pool: &PgPool,
     token_hash: &str,
 ) -> Result<Uuid, AppError> {
-    let mut tx = pool.begin().await
+    let mut tx = pool
+        .begin()
+        .await
         .map_err(|e| AppError::DatabaseError(e.to_string()))?;
 
     let token = sqlx::query_as::<_, EmailVerificationToken>(
@@ -416,7 +427,8 @@ pub async fn use_email_verification_token(
     // Verify user email
     verify_user_email(&mut *tx, token.user_id).await?;
 
-    tx.commit().await
+    tx.commit()
+        .await
         .map_err(|e| AppError::DatabaseError(e.to_string()))?;
 
     Ok(token.user_id)
@@ -456,7 +468,9 @@ pub async fn use_password_reset_token(
     token_hash: &str,
     new_password_hash: &str,
 ) -> Result<Uuid, AppError> {
-    let mut tx = pool.begin().await
+    let mut tx = pool
+        .begin()
+        .await
         .map_err(|e| AppError::DatabaseError(e.to_string()))?;
 
     let token = sqlx::query_as::<_, PasswordResetToken>(
@@ -481,7 +495,8 @@ pub async fn use_password_reset_token(
     // Revoke all existing refresh tokens for security
     revoke_all_user_tokens(&mut *tx, token.user_id).await?;
 
-    tx.commit().await
+    tx.commit()
+        .await
         .map_err(|e| AppError::DatabaseError(e.to_string()))?;
 
     Ok(token.user_id)
@@ -541,6 +556,11 @@ pub async fn upsert_user_profile(
 // ============================================================================
 
 /// Create audit log
+///
+/// Audit rows carry many independent fields; grouping them into a struct
+/// would not improve clarity at the call sites, so we allow the argument
+/// count here.
+#[allow(clippy::too_many_arguments)]
 pub async fn create_audit_log(
     pool: &PgPool,
     user_id: Option<Uuid>,

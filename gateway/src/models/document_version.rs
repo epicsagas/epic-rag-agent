@@ -118,9 +118,9 @@ pub struct VersionDiff {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DiffType {
-    Unified,  // Traditional unified diff
-    Split,    // Side-by-side comparison
-    Inline,   // Inline with markup
+    Unified, // Traditional unified diff
+    Split,   // Side-by-side comparison
+    Inline,  // Inline with markup
 }
 
 /// Single change in diff
@@ -138,7 +138,7 @@ pub enum ChangeType {
     Addition,
     Deletion,
     Modification,
-    Context,  // Unchanged context lines
+    Context, // Unchanged context lines
 }
 
 /// Summary statistics for diff
@@ -180,9 +180,18 @@ impl DocumentVersion {
 impl DiffSummary {
     /// Create summary from changes
     pub fn from_changes(changes: &[DiffChange]) -> Self {
-        let additions = changes.iter().filter(|c| matches!(c.change_type, ChangeType::Addition)).count();
-        let deletions = changes.iter().filter(|c| matches!(c.change_type, ChangeType::Deletion)).count();
-        let modifications = changes.iter().filter(|c| matches!(c.change_type, ChangeType::Modification)).count();
+        let additions = changes
+            .iter()
+            .filter(|c| matches!(c.change_type, ChangeType::Addition))
+            .count();
+        let deletions = changes
+            .iter()
+            .filter(|c| matches!(c.change_type, ChangeType::Deletion))
+            .count();
+        let modifications = changes
+            .iter()
+            .filter(|c| matches!(c.change_type, ChangeType::Modification))
+            .count();
 
         Self {
             additions,

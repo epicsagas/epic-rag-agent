@@ -1,7 +1,8 @@
 """Tests for search connector implementations."""
 
-import pytest
 from unittest.mock import AsyncMock, patch
+
+import pytest
 
 from src.connectors import ElasticsearchConnector, QdrantConnector
 from src.models.schemas import Document
@@ -119,11 +120,15 @@ class TestQdrantConnector:
 
         # Mock search results
         mock_results = [
-            type("SearchResult", (), {
-                "id": doc.id,
-                "score": doc.score,
-                "payload": {"content": doc.content, "metadata": doc.metadata},
-            })()
+            type(
+                "SearchResult",
+                (),
+                {
+                    "id": doc.id,
+                    "score": doc.score,
+                    "payload": {"content": doc.content, "metadata": doc.metadata},
+                },
+            )()
             for doc in sample_documents
         ]
         mock_client.search = AsyncMock(return_value=mock_results)

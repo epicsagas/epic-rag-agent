@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import logging
 import time
-from typing import List, Optional, TypedDict
+from typing import Any, List, Optional, TypedDict
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.graph import END, StateGraph
@@ -164,7 +164,7 @@ class LangGraphRAGRunner(WorkflowRunner):
 
     # -- graph construction -------------------------------------------------
 
-    def _build_graph(self):
+    def _build_graph(self) -> Any:
         """Build and compile the LangGraph workflow."""
         workflow = StateGraph(_RAGState)
         workflow.add_node("search", self._search_node)
@@ -300,7 +300,10 @@ class LangGraphRAGRunner(WorkflowRunner):
                     HumanMessage(content=user_body),
                 ]
             )
-            state["llm_response"] = response.content
+            # response.content may be str or a content-block list; coerce to str.
+            state["llm_response"] = (
+                response.content if isinstance(response.content, str) else str(response.content)
+            )
             llm_api_duration_seconds.labels(
                 provider=self.llm_provider.provider_name, model=self.llm_provider.model
             ).observe(time.time() - llm_start)

@@ -95,7 +95,7 @@ class TestToolRuntime:
             rt.register(_EmptyName())
 
     async def test_tool_exception_is_captured(self, runtime: ToolRuntime):
-        from src.tools import Tool, ToolResult
+        from src.tools import Tool
 
         class _Boom(Tool):
             @property

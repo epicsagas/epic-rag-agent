@@ -7,8 +7,9 @@ pub mod response;
 pub use config::AppConfig;
 pub use document_version::{
     ChangeType, CreateVersionRequest, DiffChange, DiffSummary, DiffType, DocumentVersion,
-    DocumentVersionSummary, DocumentVersionWithAuthor, VersionActionResponse, VersionDetailResponse,
-    VersionDiff, VersionDiffRequest, VersionListResponse, VersionRollbackRequest,
+    DocumentVersionSummary, DocumentVersionWithAuthor, VersionActionResponse,
+    VersionDetailResponse, VersionDiff, VersionDiffRequest, VersionListResponse,
+    VersionRollbackRequest,
 };
 pub use error::{AppError, Result};
 pub use request::{AskRequest, AuthRequest};

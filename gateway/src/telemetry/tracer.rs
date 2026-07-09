@@ -16,8 +16,8 @@ use tracing_subscriber::util::SubscriberInitExt;
 /// - `RUST_LOG`: Log level filter
 pub fn init_tracer() -> Result<()> {
     // Get configuration from environment
-    let service_name = std::env::var("OTEL_SERVICE_NAME")
-        .unwrap_or_else(|_| "epic-rag-gateway".to_string());
+    let service_name =
+        std::env::var("OTEL_SERVICE_NAME").unwrap_or_else(|_| "epic-rag-gateway".to_string());
 
     // Set endpoint via environment variable (used by exporter automatically)
     if std::env::var("OTEL_EXPORTER_OTLP_ENDPOINT").is_err() {
@@ -37,13 +37,11 @@ pub fn init_tracer() -> Result<()> {
     let tracer = opentelemetry_otlp::new_pipeline()
         .tracing()
         .with_exporter(opentelemetry_otlp::new_exporter().tonic())
-        .with_trace_config(
-            sdktrace::config().with_resource(Resource::new(vec![
-                KeyValue::new("service.name", service_name.clone()),
-                KeyValue::new("service.version", env!("CARGO_PKG_VERSION")),
-                KeyValue::new("deployment.environment", get_environment()),
-            ])),
-        )
+        .with_trace_config(sdktrace::config().with_resource(Resource::new(vec![
+            KeyValue::new("service.name", service_name.clone()),
+            KeyValue::new("service.version", env!("CARGO_PKG_VERSION")),
+            KeyValue::new("deployment.environment", get_environment()),
+        ])))
         .install_simple()
         .context("Failed to install OpenTelemetry tracer")?;
 
@@ -79,8 +77,7 @@ pub async fn shutdown_tracer() {
 
 /// Get deployment environment from ENVIRONMENT variable
 fn get_environment() -> String {
-    std::env::var("ENVIRONMENT")
-        .unwrap_or_else(|_| "development".to_string())
+    std::env::var("ENVIRONMENT").unwrap_or_else(|_| "development".to_string())
 }
 
 #[cfg(test)]

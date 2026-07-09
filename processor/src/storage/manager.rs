@@ -14,10 +14,7 @@ pub struct StorageManager {
 
 impl StorageManager {
     /// Create new storage manager
-    pub fn new(
-        elasticsearch: Arc<ElasticsearchStorage>,
-        qdrant: Arc<QdrantStorage>,
-    ) -> Self {
+    pub fn new(elasticsearch: Arc<ElasticsearchStorage>, qdrant: Arc<QdrantStorage>) -> Self {
         Self {
             elasticsearch,
             qdrant,

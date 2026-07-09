@@ -16,7 +16,7 @@ New code should depend on :class:`WorkflowRunner` instead.
 from __future__ import annotations
 
 import logging
-from typing import Optional
+from typing import Any, Optional
 
 from ..connectors import ElasticsearchConnector, QdrantConnector
 from ..llm import BaseLLMProvider
@@ -73,15 +73,15 @@ class RAGWorkflow:
     # _merge_node / _generate_node directly. They now live on the runner;
     # these delegating aliases keep that surface working.
 
-    def _search_node(self, state):
+    def _search_node(self, state: Any) -> Any:
         """Delegate to the runner's search node."""
         return self._runner._search_node(state)
 
-    def _merge_node(self, state):
+    def _merge_node(self, state: Any) -> Any:
         """Delegate to the runner's merge node."""
         return self._runner._merge_node(state)
 
-    def _generate_node(self, state):
+    def _generate_node(self, state: Any) -> Any:
         """Delegate to the runner's generate node."""
         return self._runner._generate_node(state)
 

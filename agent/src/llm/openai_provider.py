@@ -68,4 +68,3 @@ class OpenAIProvider(BaseLLMProvider):
             "supports_streaming": True,
             "supports_functions": True,
         }
-

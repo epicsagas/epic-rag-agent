@@ -171,7 +171,7 @@ mod tests {
         let chunk_config = chunking_config.to_chunk_config();
         assert_eq!(chunk_config.max_tokens, 512);
         assert_eq!(chunk_config.overlap, 50);
-        assert_eq!(chunk_config.preserve_sentences, true);
+        assert!(chunk_config.preserve_sentences);
     }
 
     #[test]

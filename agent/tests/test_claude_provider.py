@@ -171,10 +171,7 @@ class TestClaudeProvider:
 
 
 @pytest.mark.integration
-@pytest.mark.skipif(
-    not os.getenv("CLAUDE_API_KEY"),
-    reason="CLAUDE_API_KEY not set"
-)
+@pytest.mark.skipif(not os.getenv("CLAUDE_API_KEY"), reason="CLAUDE_API_KEY not set")
 class TestClaudeProviderIntegration:
     """Integration tests for ClaudeProvider (requires API key)."""
 

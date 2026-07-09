@@ -17,9 +17,7 @@ pub async fn create_pool(database_url: &str) -> Result<PgPool, sqlx::Error> {
 
     // Run migrations
     info!("🔄 Running database migrations...");
-    sqlx::migrate!("./migrations")
-        .run(&pool)
-        .await?;
+    sqlx::migrate!("./migrations").run(&pool).await?;
 
     info!("✅ Database connection pool created successfully");
     Ok(pool)

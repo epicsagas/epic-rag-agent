@@ -5,8 +5,8 @@ from typing import AsyncIterator
 
 import grpc
 
-from .proto import rag_service_pb2, rag_service_pb2_grpc
 from ..workflows import RAGWorkflow
+from .proto import rag_service_pb2, rag_service_pb2_grpc
 
 logger = logging.getLogger(__name__)
 

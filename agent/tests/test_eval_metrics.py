@@ -7,10 +7,13 @@ from eval.metrics import context_relevance, keyword_hit_rate, length_score
 
 class TestKeywordHitRate:
     def test_all_hit(self):
-        assert keyword_hit_rate(
-            "retrieval uses context from documents",
-            ["retrieval", "context", "documents"],
-        ) == 1.0
+        assert (
+            keyword_hit_rate(
+                "retrieval uses context from documents",
+                ["retrieval", "context", "documents"],
+            )
+            == 1.0
+        )
 
     def test_partial_hit(self):
         rate = keyword_hit_rate("retrieval and context", ["retrieval", "context", "vector"])
@@ -42,9 +45,7 @@ class TestContextRelevance:
 
     def test_stopwords_ignored(self):
         # 'what' and 'is' are stopwords; only 'qdrant' is content.
-        rate = context_relevance(
-            "what is qdrant", ["qdrant vector db", "no match here"]
-        )
+        rate = context_relevance("what is qdrant", ["qdrant vector db", "no match here"])
         assert rate == 0.5
 
 

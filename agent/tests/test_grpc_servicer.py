@@ -1,12 +1,13 @@
 """Tests for gRPC servicer implementation."""
 
-import pytest
 from unittest.mock import AsyncMock, Mock
+
 import grpc
 import grpc.aio
+import pytest
 
-from src.grpc.servicer import RAGServicer
 from src.grpc.proto import rag_service_pb2
+from src.grpc.servicer import RAGServicer
 
 
 class TestRAGServicerInit:
@@ -160,8 +161,7 @@ class TestRAGServicerAsk:
             "bm25_results": [],
             "vector_results": [],
             "merged_results": [
-                {"content": f"doc{i}", "score": 1.0 - i * 0.1, "metadata": {}}
-                for i in range(10)
+                {"content": f"doc{i}", "score": 1.0 - i * 0.1, "metadata": {}} for i in range(10)
             ],
         }
 

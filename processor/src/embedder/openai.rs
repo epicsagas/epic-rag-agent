@@ -47,7 +47,9 @@ impl OpenAIEmbedder {
             .timeout(Duration::from_secs(60))
             .pool_max_idle_per_host(10)
             .build()
-            .map_err(|e| ProcessorError::EmbeddingError(format!("Failed to create HTTP client: {}", e)))?;
+            .map_err(|e| {
+                ProcessorError::EmbeddingError(format!("Failed to create HTTP client: {}", e))
+            })?;
 
         Ok(Self {
             client,
@@ -88,14 +90,15 @@ impl OpenAIEmbedder {
             {
                 Ok(response) => {
                     if response.status().is_success() {
-                        let embedding_response: EmbeddingResponse = response
-                            .json()
-                            .await
-                            .map_err(|e| {
+                        let embedding_response: EmbeddingResponse =
+                            response.json().await.map_err(|e| {
                                 OPENAI_API_ERRORS_TOTAL
                                     .with_label_values(&["embeddings", "parse_error"])
                                     .inc();
-                                ProcessorError::EmbeddingError(format!("Failed to parse response: {}", e))
+                                ProcessorError::EmbeddingError(format!(
+                                    "Failed to parse response: {}",
+                                    e
+                                ))
                             })?;
 
                         let embeddings: Vec<Vec<f32>> = embedding_response
@@ -153,7 +156,11 @@ impl OpenAIEmbedder {
                     OPENAI_API_ERRORS_TOTAL
                         .with_label_values(&["embeddings", "network_error"])
                         .inc();
-                    tracing::warn!("Network error calling OpenAI API, retrying in {:?}: {}", delay, e);
+                    tracing::warn!(
+                        "Network error calling OpenAI API, retrying in {:?}: {}",
+                        delay,
+                        e
+                    );
                     tokio::time::sleep(delay).await;
                     retries += 1;
                     delay *= 2;

@@ -71,7 +71,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     qdrant_connector = QdrantConnector(
         url=settings.qdrant_url,
         collection_name=settings.qdrant_collection,
-        api_key=qdrant_api_key,
+        api_key=qdrant_api_key or "",
     )
 
     # Connect to services
@@ -184,6 +184,8 @@ Instrumentator().instrument(app).expose(app)
 @app.get("/health", response_model=HealthResponse)
 async def health_check() -> HealthResponse:
     """Health check endpoint."""
+    # Connectors are initialized in lifespan() before requests are served.
+    assert es_connector is not None and qdrant_connector is not None
     # Check service connectivity
     es_healthy = await es_connector.health_check()
     qdrant_healthy = await qdrant_connector.health_check()
@@ -221,7 +223,7 @@ def _to_document(src: Any) -> Document:
             metadata=src.get("metadata", {}),
         )
     # Last resort: wrap the raw value as opaque content.
-    return Document(id=f"src-{id(src)}", content=str(src))
+    return Document(id=f"src-{id(src)}", content=str(src), score=None, metadata={})
 
 
 @app.post("/ask", response_model=QueryResponse)
@@ -239,6 +241,8 @@ async def ask(request: QueryRequest) -> QueryResponse:
     """
     logger.info(f"Received query: {request.query}")
 
+    # rag_workflow is initialized in lifespan() before requests are served.
+    assert rag_workflow is not None
     try:
         # Execute RAG workflow (memory-aware when session_id is supplied)
         result = await rag_workflow.run(

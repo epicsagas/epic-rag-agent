@@ -102,7 +102,8 @@ mod tests {
     #[test]
     fn test_chunk_with_overlap() {
         let chunker = FixedSizeChunker::new().unwrap();
-        let text = "The quick brown fox jumps over the lazy dog. This is a test of overlapping chunks.";
+        let text =
+            "The quick brown fox jumps over the lazy dog. This is a test of overlapping chunks.";
         let config = ChunkConfig {
             max_tokens: 8,
             overlap: 3,

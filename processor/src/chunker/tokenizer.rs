@@ -97,7 +97,8 @@ mod tests {
     #[test]
     fn test_split_by_tokens() {
         let tokenizer = Tokenizer::new().unwrap();
-        let text = "This is a long text that needs to be split into smaller chunks based on token count.";
+        let text =
+            "This is a long text that needs to be split into smaller chunks based on token count.";
 
         let chunks = tokenizer.split_by_tokens(text, 10);
         assert!(chunks.len() > 1);

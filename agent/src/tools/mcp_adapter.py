@@ -15,7 +15,7 @@ here — wire your own (stdio/SSE) and pass it to :func:`register_mcp_tools`.
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, List, Optional, Protocol
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Protocol
 
 from .base import Tool, ToolResult, ToolRuntime
 
@@ -49,7 +49,7 @@ class StaticMCPTool(Tool):
         self,
         name: str,
         description: str,
-        invoker,
+        invoker: Callable[[Dict[str, Any]], Awaitable[Any]],
         schema: Optional[dict] = None,
     ) -> None:
         self._name = name

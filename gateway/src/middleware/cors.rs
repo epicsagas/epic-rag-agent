@@ -1,5 +1,5 @@
+use axum::http::{HeaderName, Method};
 use tower_http::cors::CorsLayer;
-use axum::http::{Method, HeaderName};
 
 pub fn configure_cors(allowed_origins: Vec<String>) -> CorsLayer {
     let origins: Vec<_> = allowed_origins

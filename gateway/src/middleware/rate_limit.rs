@@ -39,9 +39,7 @@ pub async fn rate_limit_middleware(
     next: Next,
 ) -> Result<Response, AppError> {
     // Check rate limit
-    limiter
-        .check()
-        .map_err(|_| AppError::RateLimitExceeded)?;
+    limiter.check().map_err(|_| AppError::RateLimitExceeded)?;
 
     Ok(next.run(req).await)
 }

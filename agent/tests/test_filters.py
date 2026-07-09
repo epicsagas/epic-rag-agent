@@ -2,17 +2,19 @@
 Unit tests for Advanced Filters module (Phase 7.5)
 """
 
-import pytest
 from datetime import datetime, timedelta
+
+import pytest
+
 from src.search.filters import (
+    FilterOperator,
     SearchFilters,
     apply_filters,
     create_custom_filter,
-    filter_by_type,
     filter_by_date_range,
-    filter_recent,
     filter_by_score,
-    FilterOperator,
+    filter_by_type,
+    filter_recent,
 )
 
 

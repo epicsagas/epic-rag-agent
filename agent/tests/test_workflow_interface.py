@@ -1,10 +1,10 @@
 """Tests for the framework-agnostic workflow interface and runner."""
 
-import pytest
 from unittest.mock import AsyncMock, MagicMock
 
-from src.memory import InMemoryStore, Message, MessageRole
-from src.models.schemas import Document
+import pytest
+
+from src.memory import InMemoryStore, MessageRole
 from src.workflows import (
     LangGraphRAGRunner,
     RAGWorkflow,
