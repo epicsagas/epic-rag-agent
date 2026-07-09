@@ -7,6 +7,5 @@ pub mod schemas;
 pub use handlers::AppState;
 pub use routes::create_router;
 pub use schemas::{
-    DeleteResponse, ErrorResponse, HealthResponse, IngestRequest, IngestResponse,
-    JobStatusResponse,
+    DeleteResponse, ErrorResponse, HealthResponse, IngestRequest, IngestResponse, JobStatusResponse,
 };

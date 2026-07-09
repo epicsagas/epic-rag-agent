@@ -7,6 +7,12 @@ use tokio::fs;
 
 pub struct TextParser;
 
+impl Default for TextParser {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl TextParser {
     pub fn new() -> Self {
         Self
@@ -20,8 +26,7 @@ impl TextParser {
         }
 
         // Detect encoding
-        let (encoding, _bom_length) = Encoding::for_bom(bytes)
-            .unwrap_or((UTF_8, 0));
+        let (encoding, _bom_length) = Encoding::for_bom(bytes).unwrap_or((UTF_8, 0));
 
         let (decoded, _, had_errors) = encoding.decode(bytes);
 
@@ -70,7 +75,8 @@ impl FileParser for TextParser {
         if file_type == FileType::Markdown {
             if let Some(first_line) = doc.content.lines().next() {
                 if first_line.starts_with('#') {
-                    doc.metadata.title = Some(first_line.trim_start_matches('#').trim().to_string());
+                    doc.metadata.title =
+                        Some(first_line.trim_start_matches('#').trim().to_string());
                 }
             }
         }

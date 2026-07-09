@@ -1,6 +1,5 @@
 """gRPC server for RAG service."""
 
-import asyncio
 import logging
 from concurrent import futures
 from typing import Optional
@@ -9,8 +8,8 @@ import grpc
 from grpc_health.v1 import health, health_pb2, health_pb2_grpc
 from opentelemetry.instrumentation.grpc import GrpcInstrumentorServer
 
-from .servicer import RAGServicer
 from .proto import rag_service_pb2_grpc
+from .servicer import RAGServicer
 
 logger = logging.getLogger(__name__)
 
@@ -89,10 +88,7 @@ class GrpcServer:
 
         # Add health check service
         health_servicer = health.HealthServicer()
-        health_servicer.set(
-            "rag.RAGService",
-            health_pb2.HealthCheckResponse.SERVING
-        )
+        health_servicer.set("rag.RAGService", health_pb2.HealthCheckResponse.SERVING)
         health_pb2_grpc.add_HealthServicer_to_server(health_servicer, self.server)
         logger.info("Health check service registered")
 

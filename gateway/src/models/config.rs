@@ -43,10 +43,7 @@ impl AppConfig {
 
         // Handle CORS_ALLOWED_ORIGINS as comma-separated string
         if let Ok(cors_str) = std::env::var("CORS_ALLOWED_ORIGINS") {
-            let origins: Vec<String> = cors_str
-                .split(',')
-                .map(|s| s.trim().to_string())
-                .collect();
+            let origins: Vec<String> = cors_str.split(',').map(|s| s.trim().to_string()).collect();
             settings = config::Config::builder()
                 .add_source(settings)
                 .set_override("cors_allowed_origins", origins)?

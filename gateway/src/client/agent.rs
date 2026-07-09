@@ -55,12 +55,13 @@ impl AgentClient {
             error!("Python agent returned error: {} - {}", status, error_text);
 
             match status {
-                StatusCode::BAD_REQUEST => {
-                    Err(AppError::ValidationError(format!("Agent validation error: {}", error_text)))
-                }
-                StatusCode::SERVICE_UNAVAILABLE => {
-                    Err(AppError::ServiceUnavailable("Python agent unavailable".to_string()))
-                }
+                StatusCode::BAD_REQUEST => Err(AppError::ValidationError(format!(
+                    "Agent validation error: {}",
+                    error_text
+                ))),
+                StatusCode::SERVICE_UNAVAILABLE => Err(AppError::ServiceUnavailable(
+                    "Python agent unavailable".to_string(),
+                )),
                 _ => Err(AppError::AgentError(format!(
                     "Agent returned {}: {}",
                     status, error_text

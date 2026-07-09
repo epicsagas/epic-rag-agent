@@ -1,3 +1,5 @@
+use axum::routing::get;
+use axum_prometheus::PrometheusMetricLayer;
 use epic_rag_processor::{Result, Settings};
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -7,8 +9,6 @@ use tower_http::{
 };
 use tracing::Level;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
-use axum_prometheus::PrometheusMetricLayer;
-use axum::routing::get;
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -24,7 +24,10 @@ async fn main() -> Result<()> {
     // Load configuration
     let settings = Settings::new()?;
 
-    tracing::info!("Starting Epic RAG Document Processor v{}", env!("CARGO_PKG_VERSION"));
+    tracing::info!(
+        "Starting Epic RAG Document Processor v{}",
+        env!("CARGO_PKG_VERSION")
+    );
     tracing::info!("Server: {}:{}", settings.server.host, settings.server.port);
 
     // Initialize OpenAI embedder
@@ -120,15 +123,17 @@ async fn main() -> Result<()> {
 
     // Start server
     let listener = tokio::net::TcpListener::bind(addr).await.map_err(|e| {
-        epic_rag_processor::models::ProcessorError::IoError(
-            std::io::Error::new(std::io::ErrorKind::AddrInUse, format!("Failed to bind: {}", e))
-        )
+        epic_rag_processor::models::ProcessorError::IoError(std::io::Error::new(
+            std::io::ErrorKind::AddrInUse,
+            format!("Failed to bind: {}", e),
+        ))
     })?;
 
     axum::serve(listener, app).await.map_err(|e| {
-        epic_rag_processor::models::ProcessorError::IoError(
-            std::io::Error::new(std::io::ErrorKind::Other, format!("Server error: {}", e))
-        )
+        epic_rag_processor::models::ProcessorError::IoError(std::io::Error::other(format!(
+            "Server error: {}",
+            e
+        )))
     })?;
 
     Ok(())

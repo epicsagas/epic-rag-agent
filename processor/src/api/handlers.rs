@@ -1,6 +1,6 @@
 use crate::api::schemas::{
-    DeleteResponse, HealthResponse, IngestRequest, IngestResponse,
-    JobStatusResponse, ProcessingProgressResponse,
+    DeleteResponse, HealthResponse, IngestRequest, IngestResponse, JobStatusResponse,
+    ProcessingProgressResponse,
 };
 use crate::chunker::ChunkerFactory;
 use crate::embedder::{Embedder, OpenAIEmbedder};
@@ -107,7 +107,11 @@ pub async fn ingest_document(
     };
 
     let chunk_count = chunks.len();
-    tracing::info!("Created {} chunks for document {}", chunk_count, document_id);
+    tracing::info!(
+        "Created {} chunks for document {}",
+        chunk_count,
+        document_id
+    );
 
     // Record chunking metrics
     let strategy = format!("{:?}", request.chunking_strategy).to_lowercase();
@@ -137,11 +141,7 @@ pub async fn ingest_document(
     );
 
     // Store to Elasticsearch and Qdrant
-    match state
-        .storage
-        .store_all(chunks, embeddings, &document)
-        .await
-    {
+    match state.storage.store_all(chunks, embeddings, &document).await {
         Ok(_) => {}
         Err(e) => {
             DOCUMENTS_FAILED_TOTAL
@@ -214,10 +214,9 @@ async fn parse_document_from_request(
     request: &IngestRequest,
     document_id: &str,
 ) -> Result<Document> {
-    let _file_type = FileType::from_filename(&request.filename)
-        .ok_or_else(|| ProcessorError::UnsupportedFileType(
-            format!("Unsupported file type: {}", request.filename)
-        ))?;
+    let _file_type = FileType::from_filename(&request.filename).ok_or_else(|| {
+        ProcessorError::UnsupportedFileType(format!("Unsupported file type: {}", request.filename))
+    })?;
 
     // Get file content
     let content_bytes = if let Some(ref base64_content) = request.file_content {
@@ -268,8 +267,8 @@ async fn parse_document_from_request(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use axum::response::IntoResponse;
     use axum::http::StatusCode;
+    use axum::response::IntoResponse;
 
     #[test]
     fn test_error_into_response() {

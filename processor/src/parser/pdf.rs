@@ -6,6 +6,12 @@ use std::path::Path;
 
 pub struct PdfParser;
 
+impl Default for PdfParser {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl PdfParser {
     pub fn new() -> Self {
         Self
@@ -69,9 +75,8 @@ impl PdfParser {
 impl FileParser for PdfParser {
     async fn parse(&self, file_path: &Path) -> Result<Document> {
         // Load PDF document
-        let pdf = PdfDocument::load(file_path).map_err(|e| {
-            ProcessorError::ParsingError(format!("Failed to load PDF: {}", e))
-        })?;
+        let pdf = PdfDocument::load(file_path)
+            .map_err(|e| ProcessorError::ParsingError(format!("Failed to load PDF: {}", e)))?;
 
         // Extract text content
         let content = self.extract_text(&pdf)?;

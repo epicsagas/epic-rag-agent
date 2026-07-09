@@ -9,16 +9,17 @@ Provides advanced filtering capabilities for search results:
 """
 
 import logging
-from typing import List, Dict, Any, Optional, Callable
 from dataclasses import dataclass
-from datetime import datetime, date
+from datetime import datetime
 from enum import Enum
+from typing import Any, Callable, Dict, List, Optional
 
 logger = logging.getLogger(__name__)
 
 
 class FilterOperator(Enum):
     """Filter comparison operators"""
+
     EQUALS = "eq"
     NOT_EQUALS = "ne"
     GREATER_THAN = "gt"
@@ -171,7 +172,7 @@ def _apply_date_filter(
         # Parse date if string
         if isinstance(date_value, str):
             try:
-                date_value = datetime.fromisoformat(date_value.replace('Z', '+00:00'))
+                date_value = datetime.fromisoformat(date_value.replace("Z", "+00:00"))
             except ValueError:
                 logger.debug(f"Failed to parse date: {date_value}")
                 continue
@@ -296,11 +297,7 @@ def _apply_score_filter(
     min_score: float,
 ) -> List[Dict[str, Any]]:
     """Filter results by minimum score threshold"""
-    return [
-        result
-        for result in results
-        if result.get("score", 0.0) >= min_score
-    ]
+    return [result for result in results if result.get("score", 0.0) >= min_score]
 
 
 def create_custom_filter(

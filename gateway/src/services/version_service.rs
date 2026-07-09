@@ -41,12 +41,11 @@ impl VersionService {
         let content_hash = DocumentVersion::calculate_content_hash(&request.content);
 
         // Check if document exists
-        let document_exists = sqlx::query_scalar::<_, bool>(
-            "SELECT EXISTS(SELECT 1 FROM documents WHERE id = $1)"
-        )
-        .bind(document_id)
-        .fetch_one(&self.pool)
-        .await?;
+        let document_exists =
+            sqlx::query_scalar::<_, bool>("SELECT EXISTS(SELECT 1 FROM documents WHERE id = $1)")
+                .bind(document_id)
+                .fetch_one(&self.pool)
+                .await?;
 
         if !document_exists {
             return Err(AppError::NotFound(format!(
@@ -98,7 +97,7 @@ impl VersionService {
             r#"
             SELECT * FROM document_versions
             WHERE document_id = $1 AND version_number = $2
-            "#
+            "#,
         )
         .bind(document_id)
         .bind(version_number)
@@ -118,7 +117,7 @@ impl VersionService {
             FROM documents d
             LEFT JOIN users u ON u.id = $1
             WHERE d.id = $2
-            "#
+            "#,
         )
         .bind(version.author_id)
         .bind(document_id)
@@ -140,7 +139,7 @@ impl VersionService {
             WHERE document_id = $1
             ORDER BY version_number DESC
             LIMIT 1
-            "#
+            "#,
         )
         .bind(document_id)
         .fetch_optional(&self.pool)
@@ -167,7 +166,7 @@ impl VersionService {
             LEFT JOIN users u ON dv.author_id = u.id
             WHERE dv.document_id = $1
             ORDER BY dv.version_number DESC
-            "#
+            "#,
         )
         .bind(document_id)
         .fetch_all(&self.pool)
@@ -192,7 +191,7 @@ impl VersionService {
             SELECT * FROM document_version_history
             WHERE document_id = $1
             ORDER BY version_number DESC
-            "#
+            "#,
         )
         .bind(document_id)
         .fetch_all(&self.pool)
@@ -274,7 +273,9 @@ impl VersionService {
         request: VersionRollbackRequest,
     ) -> Result<VersionActionResponse> {
         // Get the target version
-        let target_version = self.get_version(document_id, request.target_version).await?;
+        let target_version = self
+            .get_version(document_id, request.target_version)
+            .await?;
 
         // Create change summary
         let change_summary = request
@@ -296,18 +297,13 @@ impl VersionService {
     // ========================================================================
 
     /// Delete a specific version (careful: affects history)
-    pub async fn delete_version(
-        &self,
-        document_id: Uuid,
-        version_number: i32,
-    ) -> Result<()> {
+    pub async fn delete_version(&self, document_id: Uuid, version_number: i32) -> Result<()> {
         // Prevent deletion of the only version
-        let version_count: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM document_versions WHERE document_id = $1"
-        )
-        .bind(document_id)
-        .fetch_one(&self.pool)
-        .await?;
+        let version_count: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM document_versions WHERE document_id = $1")
+                .bind(document_id)
+                .fetch_one(&self.pool)
+                .await?;
 
         if version_count <= 1 {
             return Err(AppError::ValidationError(
@@ -316,7 +312,7 @@ impl VersionService {
         }
 
         let result = sqlx::query(
-            "DELETE FROM document_versions WHERE document_id = $1 AND version_number = $2"
+            "DELETE FROM document_versions WHERE document_id = $1 AND version_number = $2",
         )
         .bind(document_id)
         .bind(version_number)
@@ -335,12 +331,11 @@ impl VersionService {
 
     /// Get version count for a document
     pub async fn get_version_count(&self, document_id: Uuid) -> Result<i64> {
-        let count = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM document_versions WHERE document_id = $1"
-        )
-        .bind(document_id)
-        .fetch_one(&self.pool)
-        .await?;
+        let count =
+            sqlx::query_scalar("SELECT COUNT(*) FROM document_versions WHERE document_id = $1")
+                .bind(document_id)
+                .fetch_one(&self.pool)
+                .await?;
 
         Ok(count)
     }

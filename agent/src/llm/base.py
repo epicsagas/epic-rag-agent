@@ -1,10 +1,9 @@
 """Base LLM provider interface."""
 
 from abc import ABC, abstractmethod
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 from langchain_core.language_models.chat_models import BaseChatModel
-from langchain_core.messages import BaseMessage
 
 
 class BaseLLMProvider(ABC):
@@ -70,4 +69,3 @@ class BaseLLMProvider(ABC):
     def __repr__(self) -> str:
         """String representation."""
         return f"{self.__class__.__name__}(model={self.model}, temperature={self.temperature})"
-

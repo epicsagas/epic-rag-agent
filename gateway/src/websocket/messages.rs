@@ -34,9 +34,7 @@ pub struct QueryContext {
 #[serde(tag = "type")]
 pub enum ServerMessage {
     #[serde(rename = "pong")]
-    Pong {
-        timestamp: String,
-    },
+    Pong { timestamp: String },
 
     #[serde(rename = "response_start")]
     ResponseStart {

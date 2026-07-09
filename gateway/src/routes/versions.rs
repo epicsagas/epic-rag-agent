@@ -18,7 +18,6 @@ use axum::{
     Json, Router,
 };
 use serde::Deserialize;
-use std::sync::Arc;
 use uuid::Uuid;
 
 // ============================================================================
@@ -30,28 +29,16 @@ pub fn version_routes() -> Router<AppState> {
         // Version CRUD
         .route("/documents/:id/versions", get(list_versions))
         .route("/documents/:id/versions", post(create_version))
-        .route(
-            "/documents/:id/versions/:version",
-            get(get_version)
-        )
-        .route(
-            "/documents/:id/versions/:version",
-            delete(delete_version)
-        )
+        .route("/documents/:id/versions/:version", get(get_version))
+        .route("/documents/:id/versions/:version", delete(delete_version))
         // Diff operations
-        .route(
-            "/documents/:id/versions/diff",
-            post(generate_diff)
-        )
+        .route("/documents/:id/versions/diff", post(generate_diff))
         .route(
             "/documents/:id/versions/:version/diff-latest",
-            get(diff_with_latest)
+            get(diff_with_latest),
         )
         // Rollback
-        .route(
-            "/documents/:id/versions/rollback",
-            post(rollback_version)
-        )
+        .route("/documents/:id/versions/rollback", post(rollback_version))
 }
 
 // ============================================================================
@@ -146,7 +133,9 @@ async fn delete_version(
         .map_err(|_| AppError::AuthError("Invalid user ID in token".to_string()))?;
 
     // Check if user is admin (requires permission check)
-    let has_permission = crate::db::user_queries::check_permission(&state.db_pool, user_id, "documents", "delete").await?;
+    let has_permission =
+        crate::db::user_queries::check_permission(&state.db_pool, user_id, "documents", "delete")
+            .await?;
     if !has_permission {
         return Err(AppError::Forbidden);
     }
@@ -178,7 +167,9 @@ async fn generate_diff(
 ) -> Result<impl IntoResponse> {
     let diff_type = query.parse_diff_type()?;
     let service = VersionService::new(state.db_pool.clone());
-    let diff = service.generate_diff(document_id, request, diff_type).await?;
+    let diff = service
+        .generate_diff(document_id, request, diff_type)
+        .await?;
 
     Ok(Json(diff))
 }
@@ -238,7 +229,10 @@ mod tests {
         let query = DiffQuery {
             diff_type: "unified".to_string(),
         };
-        assert!(matches!(query.parse_diff_type().unwrap(), DiffType::Unified));
+        assert!(matches!(
+            query.parse_diff_type().unwrap(),
+            DiffType::Unified
+        ));
 
         let query = DiffQuery {
             diff_type: "split".to_string(),

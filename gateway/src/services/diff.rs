@@ -117,7 +117,11 @@ impl DiffService {
             parts.push(format!("{} modifications", summary.modifications));
         }
 
-        format!("{} (total: {} changes)", parts.join(", "), summary.total_changes)
+        format!(
+            "{} (total: {} changes)",
+            parts.join(", "),
+            summary.total_changes
+        )
     }
 
     /// Check if two contents are identical
@@ -161,8 +165,12 @@ mod tests {
         let changes = DiffService::generate_unified_diff(from, to);
 
         assert!(!changes.is_empty());
-        assert!(changes.iter().any(|c| matches!(c.change_type, ChangeType::Deletion)));
-        assert!(changes.iter().any(|c| matches!(c.change_type, ChangeType::Addition)));
+        assert!(changes
+            .iter()
+            .any(|c| matches!(c.change_type, ChangeType::Deletion)));
+        assert!(changes
+            .iter()
+            .any(|c| matches!(c.change_type, ChangeType::Addition)));
     }
 
     #[test]

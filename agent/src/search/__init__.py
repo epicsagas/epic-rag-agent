@@ -7,9 +7,9 @@ This module provides advanced search capabilities including:
 - Advanced filtering by metadata, date, and document type
 """
 
+from .filters import SearchFilters, apply_filters
 from .query_expansion import QueryExpander
 from .reranker import SemanticReranker
-from .filters import SearchFilters, apply_filters
 
 __all__ = [
     "QueryExpander",

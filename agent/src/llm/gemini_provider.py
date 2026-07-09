@@ -78,4 +78,3 @@ class GeminiProvider(BaseLLMProvider):
             "supports_streaming": True,
             "supports_functions": False,  # Depends on model
         }
-

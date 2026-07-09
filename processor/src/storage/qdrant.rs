@@ -1,11 +1,11 @@
 use crate::models::{Document, ProcessorError, Result, TextChunk};
 use crate::storage::Storage;
 use async_trait::async_trait;
-use qdrant_client::Qdrant;
 use qdrant_client::qdrant::{
     CreateCollectionBuilder, DeletePointsBuilder, Distance, PointStruct, SearchPointsBuilder,
-    UpsertPointsBuilder, VectorParamsBuilder,
+    UpsertPointsBuilder, Value, VectorParamsBuilder,
 };
+use qdrant_client::Qdrant;
 use std::collections::HashMap;
 
 /// Qdrant storage for vector similarity search
@@ -27,7 +27,9 @@ impl QdrantStorage {
         let client = Qdrant::from_url(&url)
             .timeout(std::time::Duration::from_secs(10))
             .build()
-            .map_err(|e| ProcessorError::StorageError(format!("Failed to create Qdrant client: {}", e)))?;
+            .map_err(|e| {
+                ProcessorError::StorageError(format!("Failed to create Qdrant client: {}", e))
+            })?;
 
         let storage = Self {
             client,
@@ -44,11 +46,9 @@ impl QdrantStorage {
 
     /// Ensure collection exists with proper configuration
     async fn ensure_collection(&self) -> Result<()> {
-        let collections = self
-            .client
-            .list_collections()
-            .await
-            .map_err(|e| ProcessorError::StorageError(format!("Failed to list collections: {}", e)))?;
+        let collections = self.client.list_collections().await.map_err(|e| {
+            ProcessorError::StorageError(format!("Failed to list collections: {}", e))
+        })?;
 
         let exists = collections
             .collections
@@ -58,16 +58,17 @@ impl QdrantStorage {
         if !exists {
             tracing::info!("Creating Qdrant collection: {}", self.collection_name);
 
-            let create_req = CreateCollectionBuilder::new(self.collection_name.clone())
-                .vectors_config(VectorParamsBuilder::new(
-                    self.embedding_dimension as u64,
-                    Distance::Cosine,
-                ));
+            let create_req =
+                CreateCollectionBuilder::new(self.collection_name.clone()).vectors_config(
+                    VectorParamsBuilder::new(self.embedding_dimension as u64, Distance::Cosine),
+                );
 
             self.client
                 .create_collection(create_req)
                 .await
-                .map_err(|e| ProcessorError::StorageError(format!("Failed to create collection: {}", e)))?;
+                .map_err(|e| {
+                    ProcessorError::StorageError(format!("Failed to create collection: {}", e))
+                })?;
 
             tracing::info!("Qdrant collection created successfully");
         }
@@ -82,7 +83,7 @@ impl QdrantStorage {
         embedding: Vec<f32>,
         document: &Document,
     ) -> PointStruct {
-        let mut payload = HashMap::new();
+        let mut payload: HashMap<String, Value> = HashMap::new();
         payload.insert("chunk_id".to_string(), chunk.id.clone().into());
         payload.insert("document_id".to_string(), chunk.document_id.clone().into());
         payload.insert("content".to_string(), chunk.content.clone().into());
@@ -97,8 +98,14 @@ impl QdrantStorage {
             "created_at".to_string(),
             chrono::Utc::now().to_rfc3339().into(),
         );
-        payload.insert("start_char".to_string(), (chunk.metadata.start_char as i64).into());
-        payload.insert("end_char".to_string(), (chunk.metadata.end_char as i64).into());
+        payload.insert(
+            "start_char".to_string(),
+            (chunk.metadata.start_char as i64).into(),
+        );
+        payload.insert(
+            "end_char".to_string(),
+            (chunk.metadata.end_char as i64).into(),
+        );
         if let Some(page) = chunk.metadata.page_number {
             payload.insert("page_number".to_string(), (page as i64).into());
         }
@@ -111,11 +118,7 @@ impl QdrantStorage {
             payload.insert("author".to_string(), author.clone().into());
         }
 
-        PointStruct::new(
-            chunk.id.clone(),
-            embedding,
-            payload,
-        )
+        PointStruct::new(chunk.id.clone(), embedding, payload)
     }
 }
 
@@ -162,9 +165,7 @@ impl Storage for QdrantStorage {
             let points: Vec<PointStruct> = chunk_batch
                 .iter()
                 .zip(embedding_batch.iter())
-                .map(|(chunk, embedding)| {
-                    self.build_point(chunk, embedding.clone(), document)
-                })
+                .map(|(chunk, embedding)| self.build_point(chunk, embedding.clone(), document))
                 .collect();
 
             self.client
@@ -182,16 +183,10 @@ impl Storage for QdrantStorage {
     async fn delete_document(&self, document_id: &str) -> Result<()> {
         use qdrant_client::qdrant::{Condition, Filter};
 
-        let filter = Filter::must([Condition::matches(
-            "document_id",
-            document_id.to_string(),
-        )]);
+        let filter = Filter::must([Condition::matches("document_id", document_id.to_string())]);
 
         self.client
-            .delete_points(
-                DeletePointsBuilder::new(&self.collection_name)
-                    .points(filter)
-            )
+            .delete_points(DeletePointsBuilder::new(&self.collection_name).points(filter))
             .await
             .map_err(|e| ProcessorError::StorageError(format!("Delete failed: {}", e)))?;
 
@@ -206,12 +201,16 @@ impl Storage for QdrantStorage {
         Ok(Vec::new())
     }
 
-    async fn vector_search(&self, query_embedding: Vec<f32>, limit: usize) -> Result<Vec<TextChunk>> {
+    async fn vector_search(
+        &self,
+        query_embedding: Vec<f32>,
+        limit: usize,
+    ) -> Result<Vec<TextChunk>> {
         let search_result = self
             .client
             .search_points(
                 SearchPointsBuilder::new(&self.collection_name, query_embedding, limit as u64)
-                    .with_payload(true)
+                    .with_payload(true),
             )
             .await
             .map_err(|e| ProcessorError::StorageError(format!("Vector search failed: {}", e)))?;
@@ -281,10 +280,12 @@ mod tests {
 
         // Create a client for unit testing (no actual connection needed for build_point)
         let client_result = qdrant_client::Qdrant::from_url("http://localhost:6334").build();
-        
+
         // Skip test if client creation fails (e.g., version mismatch in test env)
         if client_result.is_err() {
-            eprintln!("Skipping test_build_point: client creation failed (likely version mismatch)");
+            eprintln!(
+                "Skipping test_build_point: client creation failed (likely version mismatch)"
+            );
             return;
         }
 
@@ -301,18 +302,20 @@ mod tests {
         match point.id.unwrap().point_id_options {
             Some(qdrant_client::qdrant::point_id::PointIdOptions::Uuid(ref uuid)) => {
                 assert_eq!(uuid, &chunk.id);
-            },
-            _ => panic!("Unexpected point id format")
+            }
+            _ => panic!("Unexpected point id format"),
         }
 
-        // Verify vector data
+        // Verify vector data. `Vector::data` is deprecated in qdrant-client
+        // 1.18 but remains the plain-vector accessor for this legacy shape.
+        #[allow(deprecated)]
         match point.vectors.unwrap().vectors_options {
             Some(qdrant_client::qdrant::vectors::VectorsOptions::Vector(ref v)) => {
                 assert_eq!(v.data, embedding);
-            },
-            _ => panic!("Vectors format mismatch")
+            }
+            _ => panic!("Vectors format mismatch"),
         }
-        
+
         // Verify payload fields
         assert!(point.payload.contains_key("chunk_id"));
         assert!(point.payload.contains_key("document_id"));

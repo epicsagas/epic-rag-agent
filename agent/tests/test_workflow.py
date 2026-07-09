@@ -1,10 +1,11 @@
 """Tests for LangGraph RAG workflow."""
 
-import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
-from src.workflows import RAGWorkflow
+import pytest
+
 from src.models.schemas import Document
+from src.workflows import RAGWorkflow
 
 
 class TestRAGWorkflow:

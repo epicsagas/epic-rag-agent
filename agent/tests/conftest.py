@@ -1,7 +1,8 @@
 """Pytest configuration and shared fixtures."""
 
+from unittest.mock import AsyncMock
+
 import pytest
-from unittest.mock import AsyncMock, MagicMock
 
 from src.connectors import ElasticsearchConnector, QdrantConnector
 from src.models.schemas import Document

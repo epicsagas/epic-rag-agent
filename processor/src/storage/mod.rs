@@ -35,7 +35,11 @@ pub trait Storage: Send + Sync {
     async fn search(&self, _query: &str, _limit: usize) -> Result<Vec<TextChunk>>;
 
     /// Search for chunks by vector (for vector stores)
-    async fn vector_search(&self, _query_embedding: Vec<f32>, _limit: usize) -> Result<Vec<TextChunk>> {
+    async fn vector_search(
+        &self,
+        _query_embedding: Vec<f32>,
+        _limit: usize,
+    ) -> Result<Vec<TextChunk>> {
         // Default implementation returns empty
         Ok(Vec::new())
     }

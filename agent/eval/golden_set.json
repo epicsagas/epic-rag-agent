@@ -1,0 +1,37 @@
+[
+  {
+    "id": "g1",
+    "query": "What is retrieval-augmented generation?",
+    "expected_keywords": ["retrieval", "context", "documents"],
+    "reference": "RAG combines retrieval of relevant documents with generation, grounding the model's answer in retrieved context.",
+    "min_keyword_hit_rate": 0.34
+  },
+  {
+    "id": "g2",
+    "query": "How does hybrid search combine BM25 and vector results?",
+    "expected_keywords": ["fusion", "rank", "score"],
+    "reference": "Hybrid search fuses BM25 and vector rankings (e.g. via Reciprocal Rank Fusion) into a single ordered list.",
+    "min_keyword_hit_rate": 0.34
+  },
+  {
+    "id": "g3",
+    "query": "What does the Qdrant connector provide?",
+    "expected_keywords": ["vector", "search", "embedding"],
+    "reference": "The Qdrant connector provides vector similarity search over stored embeddings.",
+    "min_keyword_hit_rate": 0.34
+  },
+  {
+    "id": "g4",
+    "query": "Why is the LLM provider abstracted behind a factory?",
+    "expected_keywords": ["provider", "model", "swap"],
+    "reference": "A factory abstracts the concrete LLM so providers (OpenAI, Claude, ...) can be swapped without changing callers.",
+    "min_keyword_hit_rate": 0.34
+  },
+  {
+    "id": "g5",
+    "query": "What is the purpose of conversation memory?",
+    "expected_keywords": ["session", "history", "context"],
+    "reference": "Conversation memory keeps per-session history so multi-turn context can be injected into later queries.",
+    "min_keyword_hit_rate": 0.34
+  }
+]

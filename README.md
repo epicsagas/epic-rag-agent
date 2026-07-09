@@ -352,6 +352,31 @@ make test-cov
 cd agent && poetry run pytest tests/test_workflow.py -v
 ```
 
+### RAG Evaluation
+
+The agent ships a lightweight, **LLM-free** golden-set evaluation for RAG
+quality regression. It scores each query on keyword coverage
+(`keyword_hit_rate`), retrieval precision proxy (`context_relevance`), and
+answer completeness (`length_score`).
+
+```bash
+cd agent
+
+# CI-safe: deterministic stub answerer — no services, no LLM, no API keys
+poetry run python eval/run_eval.py --dry-run
+
+# Live: requires Elasticsearch + Qdrant + a configured LLM provider
+poetry run python eval/run_eval.py --report eval/reports/latest.json
+
+# Gate CI on a minimum pass rate (default 0.6; exits non-zero below it)
+poetry run python eval/run_eval.py --dry-run --threshold 0.8
+```
+
+Reports are written to `agent/eval/reports/`. The golden set lives at
+`agent/eval/golden_set.json`. To use model-judge metrics (RAGAS, etc.),
+swap the functions in `agent/eval/metrics.py` — the runner interface stays
+the same.
+
 ### Code Quality
 
 ```bash

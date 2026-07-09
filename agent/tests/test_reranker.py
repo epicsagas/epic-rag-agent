@@ -3,11 +3,12 @@ Unit tests for Semantic Re-ranking module (Phase 7.5)
 """
 
 import pytest
+
 from src.search.reranker import (
-    SemanticReranker,
+    RECOMMENDED_MODELS,
     RankedResult,
     RerankedResults,
-    RECOMMENDED_MODELS,
+    SemanticReranker,
 )
 
 

@@ -16,9 +16,7 @@ impl SemanticChunker {
 
     /// Split text into sentences
     fn split_sentences(&self, text: &str) -> Vec<String> {
-        text.unicode_sentences()
-            .map(|s| s.to_string())
-            .collect()
+        text.unicode_sentences().map(|s| s.to_string()).collect()
     }
 
     /// Group sentences into chunks respecting max_tokens

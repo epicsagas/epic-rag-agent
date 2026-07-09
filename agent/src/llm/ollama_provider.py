@@ -1,7 +1,7 @@
 """Ollama LLM provider."""
 
 import logging
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
 from langchain_community.chat_models import ChatOllama
 from langchain_core.language_models.chat_models import BaseChatModel
@@ -69,4 +69,3 @@ class OllamaProvider(BaseLLMProvider):
             "supports_streaming": True,
             "supports_functions": False,
         }
-

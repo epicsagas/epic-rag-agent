@@ -26,6 +26,14 @@ class QueryRequest(BaseModel):
         default=True,
         description="Use hybrid search (BM25 + vector)",
     )
+    session_id: Optional[str] = Field(
+        default=None,
+        description=(
+            "Optional session id. When set, conversation history for this "
+            "session is included as context and the new turn is recorded. "
+            "Omit for stateless single-shot queries."
+        ),
+    )
 
 
 class QueryResponse(BaseModel):

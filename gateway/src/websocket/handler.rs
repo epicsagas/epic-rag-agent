@@ -152,9 +152,11 @@ async fn handle_query(
         temperature: None,
     };
 
-    let agent_response = state.agent_client.ask(&ask_request).await.map_err(|e| {
-        format!("Agent request failed: {}", e)
-    })?;
+    let agent_response = state
+        .agent_client
+        .ask(&ask_request)
+        .await
+        .map_err(|e| format!("Agent request failed: {}", e))?;
 
     // 4. Stream content (simulated - split response into chunks)
     let answer = &agent_response.answer;
@@ -179,13 +181,15 @@ async fn handle_query(
         .sources
         .iter()
         .map(|s| Source {
-            document_id: s.metadata
+            document_id: s
+                .metadata
                 .as_ref()
                 .and_then(|m| m.get("document_id"))
                 .and_then(|v| v.as_str())
                 .unwrap_or("unknown")
                 .to_string(),
-            chunk_id: s.metadata
+            chunk_id: s
+                .metadata
                 .as_ref()
                 .and_then(|m| m.get("chunk_id"))
                 .and_then(|v| v.as_str())

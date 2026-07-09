@@ -1,6 +1,6 @@
 use crate::cache::cache_key::CacheKey;
 use crate::cache::cache_types::CachedQueryResult;
-use crate::models::{AskRequest, AskResponse, AppError};
+use crate::models::{AppError, AskRequest, AskResponse};
 use crate::AppState;
 use axum::{
     body::Body,
@@ -65,22 +65,36 @@ pub async fn query_cache_middleware(
 
             let response = AskResponse {
                 answer: cached_result.response,
-                sources: cached_result.sources.iter().map(|s| crate::models::response::SourceDocument {
-                    content: s.content.clone(),
-                    score: Some(s.score),
-                    metadata: s.metadata.clone().map(|v| {
-                        if let serde_json::Value::Object(m) = v {
-                            m.into_iter().collect()
-                        } else {
-                            std::collections::HashMap::new()
-                        }
-                    }),
-                }).collect(),
-                metadata: Some(vec![
-                    ("cached".to_string(), json!(true)),
-                    ("cache_age_seconds".to_string(), json!((chrono::Utc::now() - cached_result.created_at).num_seconds())),
-                    ("original_metadata".to_string(), json!(cached_result.metadata)),
-                ].into_iter().collect()),
+                sources: cached_result
+                    .sources
+                    .iter()
+                    .map(|s| crate::models::response::SourceDocument {
+                        content: s.content.clone(),
+                        score: Some(s.score),
+                        metadata: s.metadata.clone().map(|v| {
+                            if let serde_json::Value::Object(m) = v {
+                                m.into_iter().collect()
+                            } else {
+                                std::collections::HashMap::new()
+                            }
+                        }),
+                    })
+                    .collect(),
+                metadata: Some(
+                    vec![
+                        ("cached".to_string(), json!(true)),
+                        (
+                            "cache_age_seconds".to_string(),
+                            json!((chrono::Utc::now() - cached_result.created_at).num_seconds()),
+                        ),
+                        (
+                            "original_metadata".to_string(),
+                            json!(cached_result.metadata),
+                        ),
+                    ]
+                    .into_iter()
+                    .collect(),
+                ),
             };
 
             return Ok(Json(response).into_response());
@@ -205,7 +219,13 @@ mod tests {
         let key4 = CacheKey::query("What is RAG?", 10, 0.7, false); // Different hybrid flag
 
         assert_ne!(key1, key2, "Different top_k should generate different keys");
-        assert_ne!(key1, key3, "Different temperature should generate different keys");
-        assert_ne!(key1, key4, "Different hybrid flag should generate different keys");
+        assert_ne!(
+            key1, key3,
+            "Different temperature should generate different keys"
+        );
+        assert_ne!(
+            key1, key4,
+            "Different hybrid flag should generate different keys"
+        );
     }
 }

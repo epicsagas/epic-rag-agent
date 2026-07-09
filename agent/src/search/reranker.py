@@ -6,8 +6,9 @@ Provides fine-grained semantic similarity scoring beyond initial retrieval.
 """
 
 import logging
-from typing import List, Dict, Any, Optional
 from dataclasses import dataclass
+from typing import Any, Dict, List, Optional
+
 import numpy as np
 
 logger = logging.getLogger(__name__)
@@ -16,6 +17,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class RankedResult:
     """A single ranked search result"""
+
     content: str
     score: float
     original_score: float
@@ -26,6 +28,7 @@ class RankedResult:
 @dataclass
 class RerankedResults:
     """Collection of re-ranked results"""
+
     results: List[RankedResult]
     query: str
     model_name: str
@@ -202,11 +205,7 @@ class SemanticReranker:
         """Extract metadata from result"""
         if metadata_keys is None:
             # Extract all keys except content and score
-            return {
-                k: v
-                for k, v in result.items()
-                if k not in ("content", "score")
-            }
+            return {k: v for k, v in result.items() if k not in ("content", "score")}
 
         return {key: result.get(key) for key in metadata_keys if key in result}
 
@@ -243,9 +242,7 @@ class SemanticReranker:
         reranked = self.rerank(query, results, top_k=None)
 
         # Normalize original scores
-        original_scores = np.array(
-            [result.original_score for result in reranked.results]
-        )
+        original_scores = np.array([result.original_score for result in reranked.results])
 
         if original_scores.max() > 0:
             original_scores = original_scores / original_scores.max()
@@ -255,10 +252,7 @@ class SemanticReranker:
             semantic_score = result.score
             original_score = original_scores[idx]
 
-            fused_score = (
-                original_weight * original_score +
-                semantic_weight * semantic_score
-            )
+            fused_score = original_weight * original_score + semantic_weight * semantic_score
 
             result.score = float(fused_score)
 

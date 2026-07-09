@@ -74,4 +74,3 @@ class LMStudioProvider(BaseLLMProvider):
             "supports_streaming": True,
             "supports_functions": False,  # Depends on model
         }
-

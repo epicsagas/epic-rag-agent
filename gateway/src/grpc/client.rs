@@ -2,10 +2,9 @@
 ///
 /// Provides high-performance communication with the Python Agent service
 /// using gRPC and Protocol Buffers for reduced latency and payload size.
-
 use anyhow::{Context, Result};
-use tonic::transport::Channel;
 use tonic::metadata::MetadataMap;
+use tonic::transport::Channel;
 use tracing::{debug, info, warn};
 
 // Include generated protobuf code
@@ -129,7 +128,8 @@ impl GrpcAgentClient {
         match self.client.check(request).await {
             Ok(response) => {
                 let status = response.into_inner().status;
-                let is_healthy = status == rag::health_check_response::ServingStatus::Serving as i32;
+                let is_healthy =
+                    status == rag::health_check_response::ServingStatus::Serving as i32;
 
                 if is_healthy {
                     debug!("gRPC health check: HEALTHY");

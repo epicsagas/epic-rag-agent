@@ -16,8 +16,9 @@ pub struct ElasticsearchStorage {
 impl ElasticsearchStorage {
     /// Create new Elasticsearch storage
     pub async fn new(url: String, index_name: String, bulk_size: Option<usize>) -> Result<Self> {
-        let transport = Transport::single_node(&url)
-            .map_err(|e| ProcessorError::StorageError(format!("Failed to create ES transport: {}", e)))?;
+        let transport = Transport::single_node(&url).map_err(|e| {
+            ProcessorError::StorageError(format!("Failed to create ES transport: {}", e))
+        })?;
 
         let client = Elasticsearch::new(transport);
 
@@ -39,7 +40,7 @@ impl ElasticsearchStorage {
             .client
             .indices()
             .exists(elasticsearch::indices::IndicesExistsParts::Index(&[
-                &self.index_name,
+                &self.index_name
             ]))
             .send()
             .await
@@ -74,7 +75,9 @@ impl ElasticsearchStorage {
                 .body(mappings)
                 .send()
                 .await
-                .map_err(|e| ProcessorError::StorageError(format!("Failed to create index: {}", e)))?;
+                .map_err(|e| {
+                    ProcessorError::StorageError(format!("Failed to create index: {}", e))
+                })?;
 
             tracing::info!("Elasticsearch index created successfully");
         }
@@ -130,10 +133,9 @@ impl Storage for ElasticsearchStorage {
                 .await
                 .map_err(|e| ProcessorError::StorageError(format!("Bulk index failed: {}", e)))?;
 
-            let response_body = response
-                .json::<Value>()
-                .await
-                .map_err(|e| ProcessorError::StorageError(format!("Failed to parse response: {}", e)))?;
+            let response_body = response.json::<Value>().await.map_err(|e| {
+                ProcessorError::StorageError(format!("Failed to parse response: {}", e))
+            })?;
 
             if let Some(errors) = response_body.get("errors") {
                 if errors.as_bool() == Some(true) {
@@ -160,18 +162,17 @@ impl Storage for ElasticsearchStorage {
 
         let response = self
             .client
-            .delete_by_query(elasticsearch::DeleteByQueryParts::Index(&[
-                &self.index_name,
-            ]))
+            .delete_by_query(elasticsearch::DeleteByQueryParts::Index(
+                &[&self.index_name],
+            ))
             .body(query)
             .send()
             .await
             .map_err(|e| ProcessorError::StorageError(format!("Delete failed: {}", e)))?;
 
-        let response_body = response
-            .json::<Value>()
-            .await
-            .map_err(|e| ProcessorError::StorageError(format!("Failed to parse response: {}", e)))?;
+        let response_body = response.json::<Value>().await.map_err(|e| {
+            ProcessorError::StorageError(format!("Failed to parse response: {}", e))
+        })?;
 
         let deleted = response_body
             .get("deleted")
@@ -204,10 +205,9 @@ impl Storage for ElasticsearchStorage {
             .await
             .map_err(|e| ProcessorError::StorageError(format!("Search failed: {}", e)))?;
 
-        let response_body = response
-            .json::<Value>()
-            .await
-            .map_err(|e| ProcessorError::StorageError(format!("Failed to parse response: {}", e)))?;
+        let response_body = response.json::<Value>().await.map_err(|e| {
+            ProcessorError::StorageError(format!("Failed to parse response: {}", e))
+        })?;
 
         let hits = response_body
             .get("hits")
@@ -267,7 +267,8 @@ mod tests {
 
         let storage = ElasticsearchStorage {
             client: elasticsearch::Elasticsearch::new(
-                elasticsearch::http::transport::Transport::single_node("http://localhost:9200").unwrap()
+                elasticsearch::http::transport::Transport::single_node("http://localhost:9200")
+                    .unwrap(),
             ),
             index_name: "test_index".to_string(),
             bulk_size: 100,
@@ -277,7 +278,10 @@ mod tests {
 
         assert!(doc.get("chunk_id").is_some());
         assert!(doc.get("document_id").is_some());
-        assert_eq!(doc.get("content").and_then(|v| v.as_str()), Some("Test content"));
+        assert_eq!(
+            doc.get("content").and_then(|v| v.as_str()),
+            Some("Test content")
+        );
         assert_eq!(doc.get("chunk_index").and_then(|v| v.as_u64()), Some(0));
         assert_eq!(doc.get("token_count").and_then(|v| v.as_u64()), Some(10));
     }

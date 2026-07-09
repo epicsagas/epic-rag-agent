@@ -1,0 +1,4 @@
+
+# RAG eval reports (generated). Patterns in agent/.gitignore are relative to
+# agent/, so this is eval/reports/ (not agent/eval/reports/).
+eval/reports/

@@ -1,4 +1,6 @@
-use crate::api::handlers::{delete_document, get_job_status, health_check, ingest_document, AppState};
+use crate::api::handlers::{
+    delete_document, get_job_status, health_check, ingest_document, AppState,
+};
 use axum::{
     routing::{delete, get, post},
     Router,

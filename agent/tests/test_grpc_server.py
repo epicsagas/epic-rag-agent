@@ -1,8 +1,9 @@
 """Tests for gRPC server lifecycle and configuration."""
 
-import pytest
 from unittest.mock import AsyncMock, Mock, patch
+
 import grpc.aio
+import pytest
 
 from src.grpc.server import GrpcServer
 
@@ -44,9 +45,7 @@ class TestGrpcServerLifecycle:
         mock_server.add_insecure_port = Mock()
 
         with patch("grpc.aio.server", return_value=mock_server):
-            with patch(
-                "src.grpc.server.GrpcInstrumentorServer"
-            ) as mock_instrumentor:
+            with patch("src.grpc.server.GrpcInstrumentorServer") as mock_instrumentor:
                 mock_instrumentor.return_value.instrument = Mock()
 
                 server = GrpcServer(host="127.0.0.1", port=50052)
@@ -75,9 +74,7 @@ class TestGrpcServerLifecycle:
         mock_server.add_insecure_port = Mock()
 
         with patch("grpc.aio.server", return_value=mock_server):
-            with patch(
-                "src.grpc.server.GrpcInstrumentorServer"
-            ) as mock_instrumentor:
+            with patch("src.grpc.server.GrpcInstrumentorServer") as mock_instrumentor:
                 # Simulate instrumentation failure
                 mock_instrumentor.return_value.instrument.side_effect = RuntimeError(
                     "Instrumentation failed"

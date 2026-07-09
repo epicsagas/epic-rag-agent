@@ -1,9 +1,10 @@
 """End-to-end tests for complete RAG workflows."""
 
-import pytest
 from unittest.mock import AsyncMock, Mock, patch
 
-from tests.factories import DocumentFactory, QueryFactory
+import pytest
+
+from tests.factories import DocumentFactory
 
 
 @pytest.mark.e2e
@@ -69,9 +70,7 @@ class TestCompleteRAGWorkflow:
 
         # Step 2: Search for document
         es_connector.search = AsyncMock(
-            return_value=[
-                DocumentFactory.create(id=doc_id, content=content, metadata=metadata)
-            ]
+            return_value=[DocumentFactory.create(id=doc_id, content=content, metadata=metadata)]
         )
 
         results = await es_connector.search("machine learning")
@@ -116,9 +115,7 @@ class TestAPIEndpoints:
                     assert health_response.json()["status"] == "healthy"
 
                     # Step 2: Execute query
-                    query_response = client.post(
-                        "/ask", json={"query": "What is ML?"}
-                    )
+                    query_response = client.post("/ask", json={"query": "What is ML?"})
                     assert query_response.status_code == 200
                     assert "answer" in query_response.json()
 
@@ -231,8 +228,7 @@ class TestDataConsistency:
 
         # Create documents with specific IDs
         test_docs = [
-            DocumentFactory.create(id=f"doc-{i}", content=f"Content {i}")
-            for i in range(5)
+            DocumentFactory.create(id=f"doc-{i}", content=f"Content {i}") for i in range(5)
         ]
 
         es_connector.search = AsyncMock(return_value=test_docs)
@@ -248,7 +244,9 @@ class TestDataConsistency:
         result = await workflow.run("test")
 
         # Verify IDs are preserved in merged results
-        merged_ids = [doc["metadata"].get("id") or doc.get("id") for doc in result["merged_results"]]
+        merged_ids = [
+            doc["metadata"].get("id") or doc.get("id") for doc in result["merged_results"]
+        ]
         original_ids = [doc.id for doc in test_docs]
 
         # At least some IDs should be preserved

@@ -7,6 +7,12 @@ use tokio::fs;
 
 pub struct DocxParser;
 
+impl Default for DocxParser {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl DocxParser {
     pub fn new() -> Self {
         Self
@@ -44,15 +50,12 @@ impl DocxParser {
         let mut text = String::new();
 
         for child in &para.children {
-            match child {
-                ParagraphChild::Run(run) => {
-                    for run_child in &run.children {
-                        if let RunChild::Text(t) = run_child {
-                            text.push_str(&t.text);
-                        }
+            if let ParagraphChild::Run(run) = child {
+                for run_child in &run.children {
+                    if let RunChild::Text(t) = run_child {
+                        text.push_str(&t.text);
                     }
                 }
-                _ => {}
             }
         }
 
@@ -84,9 +87,8 @@ impl FileParser for DocxParser {
             .map_err(|e| ProcessorError::ParsingError(format!("Failed to read DOCX: {}", e)))?;
 
         // Parse DOCX
-        let docx = read_docx(&bytes).map_err(|e| {
-            ProcessorError::ParsingError(format!("Failed to parse DOCX: {}", e))
-        })?;
+        let docx = read_docx(&bytes)
+            .map_err(|e| ProcessorError::ParsingError(format!("Failed to parse DOCX: {}", e)))?;
 
         // Extract text content
         let content = self.extract_text_from_docx(&docx);

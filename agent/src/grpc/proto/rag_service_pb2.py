@@ -7,46 +7,47 @@ from google.protobuf import descriptor as _descriptor
 from google.protobuf import descriptor_pool as _descriptor_pool
 from google.protobuf import symbol_database as _symbol_database
 from google.protobuf.internal import builder as _builder
+
 # @@protoc_insertion_point(imports)
 
 _sym_db = _symbol_database.Default()
 
 
-
-
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x11rag_service.proto\x12\x03rag\"\xc7\x01\n\nAskRequest\x12\r\n\x05query\x18\x01 \x01(\t\x12\x14\n\x07user_id\x18\x02 \x01(\tH\x00\x88\x01\x01\x12\x17\n\nsession_id\x18\x03 \x01(\tH\x01\x88\x01\x01\x12/\n\x08metadata\x18\x04 \x03(\x0b\x32\x1d.rag.AskRequest.MetadataEntry\x1a/\n\rMetadataEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\t:\x02\x38\x01\x42\n\n\x08_user_idB\r\n\x0b_session_id\"\xad\x01\n\x0b\x41skResponse\x12\r\n\x05query\x18\x01 \x01(\t\x12\x0e\n\x06\x61nswer\x18\x02 \x01(\t\x12\x1c\n\x07sources\x18\x03 \x03(\x0b\x32\x0b.rag.Source\x12\x30\n\x08metadata\x18\x04 \x03(\x0b\x32\x1e.rag.AskResponse.MetadataEntry\x1a/\n\rMetadataEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\t:\x02\x38\x01\"\x86\x01\n\x06Source\x12\x0f\n\x07\x63ontent\x18\x01 \x01(\t\x12\r\n\x05score\x18\x02 \x01(\x01\x12+\n\x08metadata\x18\x03 \x03(\x0b\x32\x19.rag.Source.MetadataEntry\x1a/\n\rMetadataEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\t:\x02\x38\x01\"U\n\x0e\x41skStreamChunk\x12\x0e\n\x04text\x18\x01 \x01(\tH\x00\x12*\n\x0e\x66inal_response\x18\x02 \x01(\x0b\x32\x10.rag.AskResponseH\x00\x42\x07\n\x05\x63hunk\"%\n\x12HealthCheckRequest\x12\x0f\n\x07service\x18\x01 \x01(\t\"\x89\x01\n\x13HealthCheckResponse\x12\x36\n\x06status\x18\x01 \x01(\x0e\x32&.rag.HealthCheckResponse.ServingStatus\":\n\rServingStatus\x12\x0b\n\x07UNKNOWN\x10\x00\x12\x0b\n\x07SERVING\x10\x01\x12\x0f\n\x0bNOT_SERVING\x10\x02\x32\xa7\x01\n\nRAGService\x12(\n\x03\x41sk\x12\x0f.rag.AskRequest\x1a\x10.rag.AskResponse\x12\x33\n\tAskStream\x12\x0f.rag.AskRequest\x1a\x13.rag.AskStreamChunk0\x01\x12:\n\x05\x43heck\x12\x17.rag.HealthCheckRequest\x1a\x18.rag.HealthCheckResponseb\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(
+    b'\n\x11rag_service.proto\x12\x03rag"\xc7\x01\n\nAskRequest\x12\r\n\x05query\x18\x01 \x01(\t\x12\x14\n\x07user_id\x18\x02 \x01(\tH\x00\x88\x01\x01\x12\x17\n\nsession_id\x18\x03 \x01(\tH\x01\x88\x01\x01\x12/\n\x08metadata\x18\x04 \x03(\x0b\x32\x1d.rag.AskRequest.MetadataEntry\x1a/\n\rMetadataEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\t:\x02\x38\x01\x42\n\n\x08_user_idB\r\n\x0b_session_id"\xad\x01\n\x0b\x41skResponse\x12\r\n\x05query\x18\x01 \x01(\t\x12\x0e\n\x06\x61nswer\x18\x02 \x01(\t\x12\x1c\n\x07sources\x18\x03 \x03(\x0b\x32\x0b.rag.Source\x12\x30\n\x08metadata\x18\x04 \x03(\x0b\x32\x1e.rag.AskResponse.MetadataEntry\x1a/\n\rMetadataEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\t:\x02\x38\x01"\x86\x01\n\x06Source\x12\x0f\n\x07\x63ontent\x18\x01 \x01(\t\x12\r\n\x05score\x18\x02 \x01(\x01\x12+\n\x08metadata\x18\x03 \x03(\x0b\x32\x19.rag.Source.MetadataEntry\x1a/\n\rMetadataEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\t:\x02\x38\x01"U\n\x0e\x41skStreamChunk\x12\x0e\n\x04text\x18\x01 \x01(\tH\x00\x12*\n\x0e\x66inal_response\x18\x02 \x01(\x0b\x32\x10.rag.AskResponseH\x00\x42\x07\n\x05\x63hunk"%\n\x12HealthCheckRequest\x12\x0f\n\x07service\x18\x01 \x01(\t"\x89\x01\n\x13HealthCheckResponse\x12\x36\n\x06status\x18\x01 \x01(\x0e\x32&.rag.HealthCheckResponse.ServingStatus":\n\rServingStatus\x12\x0b\n\x07UNKNOWN\x10\x00\x12\x0b\n\x07SERVING\x10\x01\x12\x0f\n\x0bNOT_SERVING\x10\x02\x32\xa7\x01\n\nRAGService\x12(\n\x03\x41sk\x12\x0f.rag.AskRequest\x1a\x10.rag.AskResponse\x12\x33\n\tAskStream\x12\x0f.rag.AskRequest\x1a\x13.rag.AskStreamChunk0\x01\x12:\n\x05\x43heck\x12\x17.rag.HealthCheckRequest\x1a\x18.rag.HealthCheckResponseb\x06proto3'
+)
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
-_builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'rag_service_pb2', _globals)
+_builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, "rag_service_pb2", _globals)
 if _descriptor._USE_C_DESCRIPTORS == False:
-  DESCRIPTOR._options = None
-  _globals['_ASKREQUEST_METADATAENTRY']._options = None
-  _globals['_ASKREQUEST_METADATAENTRY']._serialized_options = b'8\001'
-  _globals['_ASKRESPONSE_METADATAENTRY']._options = None
-  _globals['_ASKRESPONSE_METADATAENTRY']._serialized_options = b'8\001'
-  _globals['_SOURCE_METADATAENTRY']._options = None
-  _globals['_SOURCE_METADATAENTRY']._serialized_options = b'8\001'
-  _globals['_ASKREQUEST']._serialized_start=27
-  _globals['_ASKREQUEST']._serialized_end=226
-  _globals['_ASKREQUEST_METADATAENTRY']._serialized_start=152
-  _globals['_ASKREQUEST_METADATAENTRY']._serialized_end=199
-  _globals['_ASKRESPONSE']._serialized_start=229
-  _globals['_ASKRESPONSE']._serialized_end=402
-  _globals['_ASKRESPONSE_METADATAENTRY']._serialized_start=152
-  _globals['_ASKRESPONSE_METADATAENTRY']._serialized_end=199
-  _globals['_SOURCE']._serialized_start=405
-  _globals['_SOURCE']._serialized_end=539
-  _globals['_SOURCE_METADATAENTRY']._serialized_start=152
-  _globals['_SOURCE_METADATAENTRY']._serialized_end=199
-  _globals['_ASKSTREAMCHUNK']._serialized_start=541
-  _globals['_ASKSTREAMCHUNK']._serialized_end=626
-  _globals['_HEALTHCHECKREQUEST']._serialized_start=628
-  _globals['_HEALTHCHECKREQUEST']._serialized_end=665
-  _globals['_HEALTHCHECKRESPONSE']._serialized_start=668
-  _globals['_HEALTHCHECKRESPONSE']._serialized_end=805
-  _globals['_HEALTHCHECKRESPONSE_SERVINGSTATUS']._serialized_start=747
-  _globals['_HEALTHCHECKRESPONSE_SERVINGSTATUS']._serialized_end=805
-  _globals['_RAGSERVICE']._serialized_start=808
-  _globals['_RAGSERVICE']._serialized_end=975
+    DESCRIPTOR._options = None
+    _globals["_ASKREQUEST_METADATAENTRY"]._options = None
+    _globals["_ASKREQUEST_METADATAENTRY"]._serialized_options = b"8\001"
+    _globals["_ASKRESPONSE_METADATAENTRY"]._options = None
+    _globals["_ASKRESPONSE_METADATAENTRY"]._serialized_options = b"8\001"
+    _globals["_SOURCE_METADATAENTRY"]._options = None
+    _globals["_SOURCE_METADATAENTRY"]._serialized_options = b"8\001"
+    _globals["_ASKREQUEST"]._serialized_start = 27
+    _globals["_ASKREQUEST"]._serialized_end = 226
+    _globals["_ASKREQUEST_METADATAENTRY"]._serialized_start = 152
+    _globals["_ASKREQUEST_METADATAENTRY"]._serialized_end = 199
+    _globals["_ASKRESPONSE"]._serialized_start = 229
+    _globals["_ASKRESPONSE"]._serialized_end = 402
+    _globals["_ASKRESPONSE_METADATAENTRY"]._serialized_start = 152
+    _globals["_ASKRESPONSE_METADATAENTRY"]._serialized_end = 199
+    _globals["_SOURCE"]._serialized_start = 405
+    _globals["_SOURCE"]._serialized_end = 539
+    _globals["_SOURCE_METADATAENTRY"]._serialized_start = 152
+    _globals["_SOURCE_METADATAENTRY"]._serialized_end = 199
+    _globals["_ASKSTREAMCHUNK"]._serialized_start = 541
+    _globals["_ASKSTREAMCHUNK"]._serialized_end = 626
+    _globals["_HEALTHCHECKREQUEST"]._serialized_start = 628
+    _globals["_HEALTHCHECKREQUEST"]._serialized_end = 665
+    _globals["_HEALTHCHECKRESPONSE"]._serialized_start = 668
+    _globals["_HEALTHCHECKRESPONSE"]._serialized_end = 805
+    _globals["_HEALTHCHECKRESPONSE_SERVINGSTATUS"]._serialized_start = 747
+    _globals["_HEALTHCHECKRESPONSE_SERVINGSTATUS"]._serialized_end = 805
+    _globals["_RAGSERVICE"]._serialized_start = 808
+    _globals["_RAGSERVICE"]._serialized_end = 975
 # @@protoc_insertion_point(module_scope)

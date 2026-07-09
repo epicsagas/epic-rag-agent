@@ -4,8 +4,7 @@
 #[cfg(test)]
 mod version_integration_tests {
     use epic_rag_gateway::models::document_version::{
-        CreateVersionRequest, DiffType, DocumentVersion, VersionDiffRequest,
-        VersionRollbackRequest,
+        CreateVersionRequest, DiffType, DocumentVersion, VersionDiffRequest, VersionRollbackRequest,
     };
     use epic_rag_gateway::services::diff::DiffService;
     use epic_rag_gateway::services::version_service::VersionService;
@@ -14,8 +13,9 @@ mod version_integration_tests {
 
     // Helper to set up test database
     async fn setup_test_db() -> PgPool {
-        let database_url = std::env::var("DATABASE_URL")
-            .unwrap_or_else(|_| "postgres://rag_user:rag_password@localhost:5432/epic_rag".to_string());
+        let database_url = std::env::var("DATABASE_URL").unwrap_or_else(|_| {
+            "postgres://rag_user:rag_password@localhost:5432/epic_rag".to_string()
+        });
 
         PgPool::connect(&database_url)
             .await
@@ -69,9 +69,7 @@ mod version_integration_tests {
             change_summary: Some("Initial version".to_string()),
         };
 
-        let result = service
-            .create_version(document_id, None, request)
-            .await;
+        let result = service.create_version(document_id, None, request).await;
 
         assert!(result.is_ok());
         let response = result.unwrap();
@@ -103,9 +101,7 @@ mod version_integration_tests {
             content: "Version 2 content - updated".to_string(),
             change_summary: Some("Second version".to_string()),
         };
-        let result = service
-            .create_version(document_id, None, request2)
-            .await;
+        let result = service.create_version(document_id, None, request2).await;
 
         assert!(result.is_ok());
         let response = result.unwrap();

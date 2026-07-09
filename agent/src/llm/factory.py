@@ -53,7 +53,9 @@ class LLMFactory:
             >>> # OpenAI
             >>> openai = factory.create("openai", api_key="sk-...", model="gpt-4")
             >>> # Claude
-            >>> claude = factory.create("claude", api_key="sk-ant-...", model="claude-3-5-sonnet-20241022")
+            >>> claude = factory.create(
+            ...     "claude", api_key="sk-ant-...", model="claude-3-5-sonnet-20241022"
+            ... )
             >>> # Gemini
             >>> gemini = factory.create("gemini", api_key="...", model="gemini-pro")
             >>> # Ollama
@@ -284,4 +286,3 @@ class LLMFactory:
                 "notes": "Requires LMStudio server running locally",
             },
         }
-

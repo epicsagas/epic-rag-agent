@@ -121,7 +121,9 @@ class QueryFactory:
         for i in range(count):
             template = templates[i % len(templates)]
             if "{topic1}" in template:
-                query = template.format(topic1=topics[i % len(topics)], topic2=topics[(i + 1) % len(topics)])
+                query = template.format(
+                    topic1=topics[i % len(topics)], topic2=topics[(i + 1) % len(topics)]
+                )
             else:
                 query = template.format(topic=topics[i % len(topics)])
             queries.append(query)
