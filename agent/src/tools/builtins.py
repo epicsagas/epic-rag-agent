@@ -12,6 +12,19 @@ from typing import Any, Callable, Dict, Type
 
 from .base import Tool, ToolResult
 
+# Cap exponentiation so a tiny expression like ``9 ** 9 ** 9`` cannot pin a
+# CPU or exhaust memory building an enormous number (a cheap DoS vector).
+_MAX_POW_EXPONENT = 1000.0
+_MAX_POW_BASE = 1e6
+
+
+def _guarded_pow(base: float, exponent: float) -> float:
+    """``base ** exponent`` with bounds that reject runaway magnitudes."""
+    if abs(exponent) > _MAX_POW_EXPONENT or abs(base) > _MAX_POW_BASE:
+        raise ValueError("exponentiation operands too large")
+    return float(base**exponent)
+
+
 # A small, safe subset of Python operators for arithmetic evaluation.
 # We intentionally avoid ``eval``: parsing to an AST and walking only the
 # allowed node types keeps the calculator from executing arbitrary code.
@@ -22,7 +35,7 @@ _BIN_OPS: Dict[Type[ast.operator], Callable[[float, float], float]] = {
     ast.Div: operator.truediv,
     ast.FloorDiv: operator.floordiv,
     ast.Mod: operator.mod,
-    ast.Pow: operator.pow,
+    ast.Pow: _guarded_pow,
 }
 _UNARY_OPS: Dict[Type[ast.unaryop], Callable[[float], float]] = {
     ast.UAdd: operator.pos,

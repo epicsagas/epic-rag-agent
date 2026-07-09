@@ -80,6 +80,8 @@ async def _live_answer(case: dict) -> Dict[str, Any]:
     qdrant = QdrantConnector(
         url=settings.qdrant_url,
         collection_name=settings.qdrant_collection,
+        # Qdrant uses the OpenAI key for embedding generation, mirroring the
+        # server wiring in main.py — this is not a Qdrant Cloud API key.
         api_key=settings.openai_api_key,
     )
     await es.connect()

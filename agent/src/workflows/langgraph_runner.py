@@ -50,6 +50,7 @@ class _RAGState(TypedDict, total=False):
     query: str
     session_id: Optional[str]
     history: str
+    top_k: int
     bm25_results: List[Document]
     vector_results: List[Document]
     merged_results: List[Document]
@@ -103,6 +104,10 @@ class LangGraphRAGRunner(WorkflowRunner):
         turn is recorded after generation.
         """
         context = context or WorkflowContext()
+        # Effective top_k is carried per-run inside the state dict so concurrent
+        # runs on a shared runner instance never observe each other's override
+        # (the runner is a module-global singleton under FastAPI). Nodes read it
+        # off ``state``, not ``self``.
         top_k = context.top_k or self.top_k
         history = ""
         if context.session_id and context.memory is not None:
@@ -112,16 +117,13 @@ class LangGraphRAGRunner(WorkflowRunner):
             "query": query,
             "session_id": context.session_id,
             "history": history,
+            "top_k": top_k,
             "bm25_results": [],
             "vector_results": [],
             "merged_results": [],
             "llm_response": "",
             "error": "",
         }
-        # Effective top_k override is applied per-run via instance attribute
-        # so the compiled graph nodes see it without rebuilding the graph.
-        prior_top_k = self.top_k
-        self.top_k = top_k
 
         logger.info("Starting RAG workflow for query: %s", query)
         start_time = time.time()
@@ -159,8 +161,6 @@ class LangGraphRAGRunner(WorkflowRunner):
                 answer="I apologize, but I encountered an error processing your query.",
                 error=str(exc),
             )
-        finally:
-            self.top_k = prior_top_k
 
     # -- graph construction -------------------------------------------------
 
@@ -181,12 +181,13 @@ class LangGraphRAGRunner(WorkflowRunner):
     async def _search_node(self, state: _RAGState) -> _RAGState:
         """Parallel BM25 + vector retrieval."""
         query = state["query"]
+        top_k = state.get("top_k", self.top_k)
         logger.info("Executing hybrid search for query: %s", query)
         start_time = time.time()
         try:
             bm25_start = time.time()
             search_operations_total.labels(search_type="bm25", backend="elasticsearch").inc()
-            bm25_results = await self.es_connector.search(query, self.top_k)
+            bm25_results = await self.es_connector.search(query, top_k)
             search_duration_seconds.labels(search_type="bm25", backend="elasticsearch").observe(
                 time.time() - bm25_start
             )
@@ -196,7 +197,7 @@ class LangGraphRAGRunner(WorkflowRunner):
 
             vector_start = time.time()
             search_operations_total.labels(search_type="vector", backend="qdrant").inc()
-            vector_results = await self.qdrant_connector.search(query, self.top_k)
+            vector_results = await self.qdrant_connector.search(query, top_k)
             search_duration_seconds.labels(search_type="vector", backend="qdrant").observe(
                 time.time() - vector_start
             )
@@ -226,6 +227,7 @@ class LangGraphRAGRunner(WorkflowRunner):
         """Reciprocal Rank Fusion of the two result lists."""
         bm25_results = state.get("bm25_results", []) or []
         vector_results = state.get("vector_results", []) or []
+        top_k = state.get("top_k", self.top_k)
         logger.info("Merging search results with Reciprocal Rank Fusion")
         start_time = time.time()
         try:
@@ -240,7 +242,7 @@ class LangGraphRAGRunner(WorkflowRunner):
             sorted_ids = sorted(scores.keys(), key=lambda x: scores[x], reverse=True)
 
             merged: List[Document] = []
-            for doc_id in sorted_ids[: self.top_k]:
+            for doc_id in sorted_ids[:top_k]:
                 doc = doc_map[doc_id]
                 doc.score = scores[doc_id]
                 merged.append(doc)

@@ -1,5 +1,6 @@
 """Tests for the framework-agnostic workflow interface and runner."""
 
+import asyncio
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -109,7 +110,35 @@ class TestLangGraphRAGRunner:
         result = await runner.run("q", ctx)
         # top_k=2 caps the merged list.
         assert len(result.merged_results) <= 2
-        # Instance top_k is restored after the run.
+        # The instance-level top_k is never mutated by a per-run override.
+        assert runner.top_k == 10
+
+    async def test_concurrent_runs_do_not_leak_top_k(
+        self, runner, mock_es_connector, mock_qdrant_connector, sample_documents
+    ):
+        """Interleaved runs with different top_k must not corrupt each other.
+
+        The runner is a shared singleton under FastAPI. Two overlapping runs
+        (one with top_k=1, one with the default 3-doc set) are executed with
+        ``asyncio.gather`` and a search side-effect that yields the event loop,
+        forcing interleaving at the ``await`` boundary. Each run must see only
+        its own top_k.
+        """
+
+        async def search(query, top_k):
+            await asyncio.sleep(0)  # yield so the two runs interleave
+            return sample_documents[:top_k]
+
+        mock_es_connector.search.side_effect = search
+        mock_qdrant_connector.search.side_effect = search
+
+        capped, full = await asyncio.gather(
+            runner.run("q1", WorkflowContext(top_k=1)),
+            runner.run("q2", WorkflowContext(top_k=3)),
+        )
+
+        assert len(capped.merged_results) == 1
+        assert len(full.merged_results) == 3
         assert runner.top_k == 10
 
 

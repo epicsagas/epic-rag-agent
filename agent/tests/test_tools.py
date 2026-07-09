@@ -49,6 +49,12 @@ class TestCalculatorTool:
         result = await calc.run({"expression": "__import__('os').system('ls')"})
         assert not result.ok
 
+    async def test_rejects_runaway_exponent(self, calc: CalculatorTool):
+        # Guard against a cheap CPU/memory DoS from stacked exponentiation.
+        result = await calc.run({"expression": "9 ** 9 ** 9"})
+        assert not result.ok
+        assert result.error is not None
+
     async def test_missing_arg(self, calc: CalculatorTool):
         result = await calc.run({})
         assert not result.ok

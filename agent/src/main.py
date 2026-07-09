@@ -1,5 +1,6 @@
 """FastAPI server for RAG system."""
 
+import hashlib
 import logging
 from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator, Optional
@@ -185,7 +186,10 @@ Instrumentator().instrument(app).expose(app)
 async def health_check() -> HealthResponse:
     """Health check endpoint."""
     # Connectors are initialized in lifespan() before requests are served.
-    assert es_connector is not None and qdrant_connector is not None
+    # Use an explicit guard (not ``assert``, which is stripped under python -O)
+    # so a request arriving before startup completes gets a clean 503.
+    if es_connector is None or qdrant_connector is None:
+        raise HTTPException(status_code=503, detail="Service not ready")
     # Check service connectivity
     es_healthy = await es_connector.health_check()
     qdrant_healthy = await qdrant_connector.health_check()
@@ -204,6 +208,11 @@ async def health_check() -> HealthResponse:
     )
 
 
+def _content_id(content: str) -> str:
+    """Stable, process-independent short id derived from content."""
+    return hashlib.sha1(content.encode("utf-8")).hexdigest()[:16]
+
+
 def _to_document(src: Any) -> Document:
     """Coerce a source into a :class:`Document`.
 
@@ -215,7 +224,10 @@ def _to_document(src: Any) -> Document:
         return src
     if isinstance(src, dict):
         content = src.get("content", "")
-        doc_id = src.get("id") or f"src-{abs(hash(content))}"
+        # Derive a *stable* synthetic id from content. ``hash()`` is salted per
+        # process (PYTHONHASHSEED) and would give a different id every run, so
+        # anything downstream keyed on the id (dedup/caching/logs) would break.
+        doc_id = src.get("id") or f"src-{_content_id(content)}"
         return Document(
             id=doc_id,
             content=content,
@@ -223,7 +235,8 @@ def _to_document(src: Any) -> Document:
             metadata=src.get("metadata", {}),
         )
     # Last resort: wrap the raw value as opaque content.
-    return Document(id=f"src-{id(src)}", content=str(src), score=None, metadata={})
+    content = str(src)
+    return Document(id=f"src-{_content_id(content)}", content=content, score=None, metadata={})
 
 
 @app.post("/ask", response_model=QueryResponse)
@@ -242,7 +255,9 @@ async def ask(request: QueryRequest) -> QueryResponse:
     logger.info(f"Received query: {request.query}")
 
     # rag_workflow is initialized in lifespan() before requests are served.
-    assert rag_workflow is not None
+    # Explicit guard (not ``assert``, stripped under python -O) → clean 503.
+    if rag_workflow is None:
+        raise HTTPException(status_code=503, detail="Service not ready")
     try:
         # Execute RAG workflow (memory-aware when session_id is supplied)
         result = await rag_workflow.run(
