@@ -23,7 +23,7 @@ impl PdfParser {
 
         // Iterate through pages
         let pages = pdf.get_pages();
-        for (page_num, _) in pages.iter() {
+        for page_num in pages.keys() {
             match pdf.extract_text(&[*page_num]) {
                 Ok(page_text) => {
                     text.push_str(&page_text);
