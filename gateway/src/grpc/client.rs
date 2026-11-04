@@ -9,6 +9,11 @@ use tracing::{debug, info, warn};
 
 // Include generated protobuf code
 pub mod rag {
+    // tonic-generated service methods return the 176-byte `tonic::Status` by
+    // design. The code is generated, so allow result_large_err here instead
+    // of editing the build output.
+    #![allow(clippy::result_large_err)]
+
     tonic::include_proto!("rag");
 }
 
